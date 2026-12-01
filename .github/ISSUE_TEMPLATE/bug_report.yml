@@ -1,0 +1,52 @@
+name: Bug report
+description: Something in Create: Mint & Machine - Economy doesn't work, or crashes the game
+labels: [bug]
+body:
+  - type: input
+    id: mod_version
+    attributes:
+      label: Mod version
+      description: The jar's version, e.g. mintmachine_economy-1.21.1-1.2.0.jar
+      placeholder: "1.2.0"
+    validations:
+      required: true
+  - type: input
+    id: neoforge_version
+    attributes:
+      label: NeoForge version
+      placeholder: "21.1.265"
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where were you playing?
+      options:
+        - In the Create Mint & Machine modpack
+        - In my own modpack or mod list
+    validations:
+      required: true
+  - type: dropdown
+    id: side
+    attributes:
+      label: Single player or server?
+      options:
+        - Single player
+        - Dedicated server
+        - LAN / open to LAN
+  - type: textarea
+    id: what_happened
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can it be made to happen again?
+      placeholder: |
+        1. ...
+        2. ...
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log or crash report
+      description: Paste a link (mclo.gs, a gist) to logs/latest.log or the file in crash-reports/. Server problems need the server's log.

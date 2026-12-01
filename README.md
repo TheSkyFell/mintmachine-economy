@@ -1,0 +1,29 @@
+# Create: Mint & Machine - Economy
+
+A NeoForge 1.21.1 mod, made for the Create: Mint & Machine modpack. Mod ID: `mintmachine_economy`.
+
+- Villagers and wandering traders trade in Create: Numismatics coins.
+- Every item gets a Shipping Bin sell price, saved to `config/mintmachine_economy/shipping_prices.json`. The same mods and settings give the same prices in single player and on a server.
+- Things that don't stack and are worth less than 1 spur aren't bought, since the bin's smallest payout is a whole spur. Water, powder snow, lava and milk are priced at about the bucket or bottle they're in. Free-to-make items (Create packages, shopping lists, written schematics, half-made sequenced-assembly parts) and experience aren't sold.
+- A server sends its prices to each player who joins, so the bin's tooltips and accepted items match what the server pays.
+- Change is made for coins at villagers and shops, and a Bank Card in the offhand pays at villagers.
+- Golden and big Starcatcher fish sell for more.
+- Needs Numismatics and Shipping Bin. Create and Starcatcher are optional.
+
+**Settings:** `config/mintmachine_economy/settings.json`
+
+## Reporting a problem
+
+Open an issue at [TheSkyFell/mintmachine-economy/issues](https://github.com/TheSkyFell/mintmachine-economy/issues/new/choose). The form asks for the mod and NeoForge versions and a link to the game log (`logs/latest.log`) or crash report.
+
+## Building
+
+```
+./gradlew build
+```
+
+The jar lands in `build/libs/`. GitHub Actions builds every push; the latest jar and build log are pushed to the `ci-output` branch and attached to each run as an artifact.
+
+Other mods' classes come from `stubs/`: compile-only stand-ins whose signatures are copied from the exact versions in the modpack. They are never packaged, and CI fails if a stub class ends up in the jar. If a mod this depends on changes its API, update the matching stub.
+
+MIT-licensed (`LICENSE`). Moved here from [TheSkyFell/mint-machine-mods](https://github.com/TheSkyFell/mint-machine-mods), with its history.
