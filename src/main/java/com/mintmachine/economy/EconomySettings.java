@@ -360,10 +360,13 @@ public final class EconomySettings {
         t.addProperty("_about", "Items villagers and wandering traders never offer. Offers that give one of these are dropped when "
                 + "trades are built (on world start), and offers already saved on a villager are taken off when a player "
                 + "right-clicks it. The defaults take Crabber's Delight's Tackle Box and the gear that only works from it out "
-                + "of supply (Starcatcher's Tackle Box is the pack's).");
+                + "of supply (Starcatcher's Tackle Box is the pack's), and [Let's Do] Camping's backpacks, which Camping's "
+                + "Wandering Traders sell (Sophisticated Backpacks are the pack's).");
         t.add("dropped_results", array("crabbersdelight:tackle_box", "crabbersdelight:barbed_lure", "crabbersdelight:double_lure",
                 "crabbersdelight:magnetic_lure", "crabbersdelight:automatic_lure", "crabbersdelight:storm_lure",
-                "crabbersdelight:fishing_line", "crabbersdelight:worm", "crabbersdelight:worm_bin", "crabbersdelight:wormy_dirt"));
+                "crabbersdelight:fishing_line", "crabbersdelight:worm", "crabbersdelight:worm_bin", "crabbersdelight:wormy_dirt",
+                "camping:small_backpack", "camping:large_backpack", "camping:sheepbag", "camping:wanderer_backpack",
+                "camping:wanderer_bag", "camping:enderbag", "camping:enderpack", "camping:goodybag"));
         json.add("villager_trades", t);
         return json;
     }
