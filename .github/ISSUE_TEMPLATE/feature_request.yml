@@ -1,5 +1,5 @@
 name: Suggestion
-description: An idea or change for Create: Mint & Machine - Economy
+description: "An idea or change for Create: Mint & Machine - Economy"
 labels: [enhancement]
 body:
   - type: textarea
