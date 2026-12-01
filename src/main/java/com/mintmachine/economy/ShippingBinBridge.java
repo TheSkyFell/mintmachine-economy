@@ -35,6 +35,14 @@ final class ShippingBinBridge {
 
     /** From a JsonObject of item id -> [count, coin, coinCount, ...]. */
     static Result apply(JsonObject trades) {
+        Map<ResourceLocation, Trade> live = build(trades);
+        TradeManager manager = ShippingBin.getTradeManager();
+        manager.replaceTrades(live);
+        return new Result(live.size(), updateInputs(manager, live.values()));
+    }
+
+    /** Trades from a JsonObject of item id -> [count, coin, coinCount, ...]; items from removed mods are skipped. */
+    static Map<ResourceLocation, Trade> build(JsonObject trades) {
         Map<ResourceLocation, Trade> live = new LinkedHashMap<>();
         for (Map.Entry<String, JsonElement> e : trades.entrySet()) {
             ResourceLocation rl = ResourceLocation.tryParse(e.getKey());
@@ -45,9 +53,7 @@ final class ShippingBinBridge {
             IngredientAndCount input = new IngredientAndCount(Ingredient.of(item), t.get(0).getAsInt());
             live.put(tradeId(e.getKey()), new Trade(input, new ItemStack(coin, t.get(2).getAsInt()), Optional.empty()));
         }
-        TradeManager manager = ShippingBin.getTradeManager();
-        manager.replaceTrades(live);
-        return new Result(live.size(), updateInputs(manager, live.values()));
+        return live;
     }
 
     private static Field allowedInputs;

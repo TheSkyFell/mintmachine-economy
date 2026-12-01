@@ -65,7 +65,7 @@ final class FishBonus {
     }
 
     /** The bonus for one caught fish. */
-    private static double bonusOf(CaughtFishInfo info) {
+    static double bonusOf(CaughtFishInfo info) {
         if (info == null) return 1;
         EconomySettings s = EconomySettings.get();
         if (info.golden()) return s.goldenMultiplier;

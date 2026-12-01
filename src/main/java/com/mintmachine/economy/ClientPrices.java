@@ -7,6 +7,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import com.google.gson.JsonObject;
+
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
@@ -24,8 +26,7 @@ import tfar.shippingbin.trades.TradeManager;
  * The player's side of {@link PriceSync} (only loaded in the player's game). When every part of the server's prices
  * has arrived, they replace Shipping Bin's client copy of the trade list, together with its list of accepted items.
  * <p>
- * The price details (value in spurs and where the price came from) are kept here for the modpack's tooltip script
- * (kubejs/client_scripts/shipping_tooltips.js), through {@link #hasPrices()}, {@link #value(String)} and
+ * The price details (value in spurs and where the price came from) are kept here for {@link ShippingTooltips}, through {@link #hasPrices()}, {@link #value(String)} and
  * {@link #source(String)}. They are cleared when the player leaves the world.
  */
 public final class ClientPrices {
@@ -97,6 +98,21 @@ public final class ClientPrices {
         details = newDetails;
         received = true;
         MintMachineEconomy.LOG.info(ShippingValues.LOG + "Received {} Shipping Bin prices from the server", trades.size());
+    }
+
+    /**
+     * Before the server's prices arrive (or on a server without this mod), the player's copy of the trade list is filled
+     * from the price file shipped with the modpack, so the bin takes items and tooltips show prices. The server's
+     * prices replace it when they come.
+     */
+    static void fillFromFile(JsonObject trades) {
+        if (received) return;
+        Map<ResourceLocation, Trade> map = ShippingBinBridge.build(trades);
+        if (received) return; // the server's prices came while the file was read: they win
+        TradeManager manager = ModClient.getTradeManager();
+        manager.replaceTrades(map);
+        ShippingBinBridge.updateInputs(manager, map.values());
+        MintMachineEconomy.LOG.info(ShippingValues.LOG + "Loaded {} Shipping Bin prices from the price file", map.size());
     }
 
     private static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {

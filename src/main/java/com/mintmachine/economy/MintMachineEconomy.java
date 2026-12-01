@@ -11,13 +11,17 @@ import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.common.NeoForge;
 
 /**
- * Create: Mint &amp; Machine - Economy. Four parts, each a port of one of the modpack's KubeJS scripts:
+ * Create: Mint &amp; Machine - Economy. Parts, each a port of one of the modpack's KubeJS scripts:
  * <ul>
  * <li>{@link VillagerCoins}: villagers and wandering traders trade in Numismatics coins.</li>
  * <li>{@link ShippingValues} and {@link ShippingPack}: a Shipping Bin sell price for every item, sent to players by
  * {@link PriceSync}.</li>
  * <li>{@link CoinChange}: change for coins at villagers and shops, and bank cards at villagers.</li>
  * <li>{@link FishBonus}: golden and big Starcatcher fish sell for more.</li>
+ * <li>{@link ShippingTooltips}: Shipping Bin prices in item tooltips while a bin is open.</li>
+ * <li>{@link TradeDrops}: items no villager offers (villager_trades in settings.json).</li>
+ * <li>Coin exchange recipes (data in this jar): 8 Spurs = 1 Bevel, 2 Bevels = 1 Sprocket, 4 Sprockets = 1 Cog,
+ * 8 Cogs = 1 Crown, 8 Crowns = 1 Sun, both ways.</li>
  * </ul>
  * Settings are in config/mintmachine_economy/settings.json.
  */
@@ -34,9 +38,13 @@ public final class MintMachineEconomy {
         game.addListener(EconomySettings::onServerAboutToStart);
         game.addListener(ShippingValues::onServerStarted);
         PriceSync.register(modBus, game);
-        if (FMLEnvironment.dist.isClient()) ClientPrices.register(game);
+        if (FMLEnvironment.dist.isClient()) {
+            ClientPrices.register(game);
+            ShippingTooltips.register(game);
+        }
         VillagerCoins.register(game);
         CoinChange.register(game);
+        TradeDrops.register(game);
         if (ModList.get().isLoaded("starcatcher")) FishBonus.register(game);
     }
 }

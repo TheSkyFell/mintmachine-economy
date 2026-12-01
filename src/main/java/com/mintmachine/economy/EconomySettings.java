@@ -93,6 +93,10 @@ public final class EconomySettings {
     final double goldenMultiplier;
     final double biggestMultiplier;
 
+    // ------------------------------------------------------------------------------------------ villager_trades
+    /** Items no villager or wandering trader offers: new offers are dropped, saved ones go when the villager is clicked. */
+    final List<String> droppedTradeResults;
+
     private EconomySettings(JsonObject json) {
         JsonObject v = section(json, "villager_coins");
         curve = num(v, "curve");
@@ -146,6 +150,8 @@ public final class EconomySettings {
         JsonObject f = section(json, "fish_bonus");
         goldenMultiplier = num(f, "golden_multiplier");
         biggestMultiplier = num(f, "biggest_multiplier");
+        JsonObject t = section(json, "villager_trades");
+        droppedTradeResults = strings(t, "dropped_results");
     }
 
     /** Reads the file (writing the defaults first if there is none). Keeps the previous settings if it can't. */
@@ -349,6 +355,16 @@ public final class EconomySettings {
         f.addProperty("golden_multiplier", 10);
         f.addProperty("biggest_multiplier", 2);
         json.add("fish_bonus", f);
+
+        JsonObject t = new JsonObject();
+        t.addProperty("_about", "Items villagers and wandering traders never offer. Offers that give one of these are dropped when "
+                + "trades are built (on world start), and offers already saved on a villager are taken off when a player "
+                + "right-clicks it. The defaults take Crabber's Delight's Tackle Box and the gear that only works from it out "
+                + "of supply (Starcatcher's Tackle Box is the pack's).");
+        t.add("dropped_results", array("crabbersdelight:tackle_box", "crabbersdelight:barbed_lure", "crabbersdelight:double_lure",
+                "crabbersdelight:magnetic_lure", "crabbersdelight:automatic_lure", "crabbersdelight:storm_lure",
+                "crabbersdelight:fishing_line", "crabbersdelight:worm", "crabbersdelight:worm_bin", "crabbersdelight:wormy_dirt"));
+        json.add("villager_trades", t);
         return json;
     }
 

@@ -1,0 +1,40 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "numismatics"
+    }
+  ],
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "numismatics:crown"
+    },
+    {
+      "item": "numismatics:crown"
+    },
+    {
+      "item": "numismatics:crown"
+    },
+    {
+      "item": "numismatics:crown"
+    },
+    {
+      "item": "numismatics:crown"
+    },
+    {
+      "item": "numismatics:crown"
+    },
+    {
+      "item": "numismatics:crown"
+    },
+    {
+      "item": "numismatics:crown"
+    }
+  ],
+  "result": {
+    "id": "numismatics:sun",
+    "count": 1
+  }
+}
