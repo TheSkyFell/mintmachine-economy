@@ -79,7 +79,7 @@ import tfar.shippingbin.ShippingBin;
 final class ShippingValues {
     static final String LOG = "[shipping_values] ";
     /** Bump when the calculation changes, so saved prices are worked out again. */
-    private static final String VERSION = "java-3";
+    private static final String VERSION = "java-4";
     private static final List<String> RARITIES = List.of("COMMON", "UNCOMMON", "RARE", "EPIC");
 
     static void onServerStarted(ServerStartedEvent event) {
@@ -123,6 +123,8 @@ final class ShippingValues {
 
     private final Set<String> bossDrops = new LinkedHashSet<>();
     private final Map<String, Double> villagerUnit = new LinkedHashMap<>();
+    /** Boosted items that were priced from their recipe instead (worth more than their boosted base value). */
+    private final Set<String> noBoost = new HashSet<>();
 
     /** A recipe as the calculation sees it: each ingredient is the list of items that can fill it. */
     private static final class Rec {
@@ -368,6 +370,7 @@ final class ShippingValues {
         }
 
         int pairCount = buildStorageGroups();
+        boostedRecipeFloors();
 
         // ----- Price items from their cheapest recipe -----
         Predicate<Rec> allRecipes = r -> true;
@@ -400,11 +403,18 @@ final class ShippingValues {
         }
 
         // ----- Hand-tuned boosts -----
+        // A boost applies to the item's whole storage group (a crate of golden carrots is boosted with the carrots), so the
+        // group still pays the same per unit when its trades are built
+        Set<String> boosted = new HashSet<>();
         s.priceMultipliers.forEach((id, mult) -> {
-            if (!value.containsKey(id)) return;
-            value.put(id, value.get(id) * mult);
-            String src = source.get(id);
-            source.put(id, (src == null || src.isEmpty() ? "price" : src) + ", x" + jsNum(mult) + " boost");
+            if (!value.containsKey(id) || noBoost.contains(id)) return;
+            for (String m : membersOf(id)) {
+                if (!value.containsKey(m) || !boosted.add(m)) continue;
+                value.put(m, value.get(m) * mult);
+                String src = source.get(m);
+                source.put(m, (src == null || src.isEmpty() ? "price" : src) + ", x" + jsNum(mult) + " boost"
+                        + (m.equals(id) ? "" : " (with " + id + ")"));
+            }
         });
 
         // ----- Villager prices: nothing may sell for more than villager_cap of what a villager charges -----
@@ -674,6 +684,73 @@ final class ShippingValues {
         return pairCount;
     }
 
+    // ------------------------------------------------------------------------------------------ boosted items' recipe floor
+
+    /**
+     * A boosted item (price_multipliers) with a fixed base value is never worth less than its cheapest crafting
+     * recipe, at the normal crafting markup. Golden apples and carrots get their base from #c:foods tags meant for
+     * plain fruit and vegetables (0.1 and 0.06); x8 left a golden apple at 0.8 with 36.8 spurs of gold in it. Such an
+     * item takes its recipe price instead, without the boost; its storage group (a crate of them) follows. Only
+     * recipes whose ingredients are already priced count (base materials and storage groups: this runs before the
+     * recipe passes), and never one that packs or unpacks the item's own group. Returns how many were raised.
+     */
+    private int boostedRecipeFloors() {
+        Map<String, List<Rec>> byOut = new HashMap<>();
+        for (Rec r : recipes) {
+            if (r.primary && s.priceMultipliers.containsKey(r.out)) byOut.computeIfAbsent(r.out, k -> new ArrayList<>()).add(r);
+        }
+        int raised = 0;
+        for (String id : new java.util.TreeSet<>(s.priceMultipliers.keySet())) {
+            if (!fixed.contains(id) || excluded.contains(id) || !value.containsKey(id)) continue;
+            Set<String> group = new HashSet<>(membersOf(id));
+            Rec best = null;
+            double bestCost = 0;
+            for (Rec r : byOut.getOrDefault(id, List.of())) {
+                double total = 0;
+                boolean ok = true;
+                for (List<String> ing : r.ings) {
+                    double cheapest = -1;
+                    for (String item : ing) {
+                        if (group.contains(item)) {
+                            ok = false;
+                            break;
+                        }
+                        Double v = value.get(item);
+                        if (v != null && (cheapest < 0 || v < cheapest)) cheapest = v;
+                    }
+                    if (!ok || cheapest < 0) {
+                        ok = false;
+                        break;
+                    }
+                    total += cheapest;
+                }
+                if (!ok) continue;
+                double cost = (total * (1 + s.stepMarkup) + s.stepLabor) / r.count;
+                if (best == null || cost < bestCost) {
+                    best = r;
+                    bestCost = cost;
+                }
+            }
+            if (best == null) continue;
+            double boostedBase = value.get(id) * s.priceMultipliers.get(id);
+            if (bestCost <= boostedBase * 1.001) continue;
+            Double f = factor.get(id);
+            double rootValue = f != null && f != 0 ? bestCost / f : bestCost;
+            String label = replaceFirst(best.type, "minecraft:", "") + " recipe " + best.id
+                    + " (more than its base x" + jsNum(s.priceMultipliers.get(id)) + ")";
+            for (String m : membersOf(id)) {
+                Double fm = factor.get(m);
+                value.put(m, fm != null && fm != 0 ? fm * rootValue : bestCost);
+                source.put(m, m.equals(id) ? label : describeRatio(m, id) + " (" + label + ")");
+                fixed.add(m);
+            }
+            noBoost.add(id);
+            raised++;
+        }
+        if (raised > 0) log(raised + " boosted items priced from their recipe instead of their base: " + String.join(", ", new java.util.TreeSet<>(noBoost)));
+        return raised;
+    }
+
     // ------------------------------------------------------------------------------------------ propagation
 
     /** Prices items from their cheapest recipe, repeating until nothing changes. useRecipe decides which recipes this
@@ -913,8 +990,7 @@ final class ShippingValues {
                 if (e <= 0 || VillagerCoins.emeraldsIn(res.getItem(), res.getCount(), s) > 0) return null;
                 String rid = idOf(res.getItem());
                 // Villagers charge boosted items the same multiple more
-                Double mult = s.priceMultipliers.get(rid);
-                double spurs = Math.max(1, Math.round(s.scale * Math.pow(e, s.curve))) * (mult == null || mult == 0 ? 1 : mult);
+                double spurs = Math.max(1, Math.round(s.scale * Math.pow(e, s.curve))) * s.villagerBoost(rid);
                 double unit = spurs / res.getCount();
                 Double old = villagerUnit.get(rid);
                 if (old == null || unit < old) villagerUnit.put(rid, unit);
@@ -969,13 +1045,22 @@ final class ShippingValues {
             if (ms.size() < 2) return;
             List<String> sorted = new ArrayList<>(ms);
             sorted.sort(Comparator.comparingDouble(factor::get));
+            // The anchor sets the rate for the whole group: the smallest member that sells one at a time and whose single
+            // price is within rounding of its value. A nugget worth 1.78 sells for 2, which would make the ingot pay 18
+            // instead of 16, so a bigger member anchors instead and the nugget sells in batches.
             String anchor = null;
+            String firstSingle = null;
             for (String m : sorted) {
-                if (trades.get(m).count == 1) {
+                Sale t = trades.get(m);
+                if (t.count != 1) continue;
+                if (firstSingle == null) firstSingle = m;
+                Double v = value.get(m);
+                if (v != null && v > 0 && Math.abs(t.payout() - v) / v <= s.rounding + 1e-9) {
                     anchor = m;
                     break;
                 }
             }
+            if (anchor == null) anchor = firstSingle;
             if (anchor == null) anchor = sorted.get(sorted.size() - 1);
             // If a villager sells any member cheaply, the whole group's rate is capped to match
             Double rateCap = null;

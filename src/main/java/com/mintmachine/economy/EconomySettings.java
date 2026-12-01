@@ -65,6 +65,10 @@ public final class EconomySettings {
     final int unstackableBonus;
     final int bossDropBonus;
     final Map<String, Double> priceMultipliers;
+    /** Villagers charge this many times more for these items; the Shipping Bin price isn't boosted, only its villager cap. */
+    final Map<String, Double> villagerPriceMultipliers;
+    /** What villagers charge extra for each item: price_multipliers times villager_price_multipliers. */
+    final Map<String, Double> villagerBoosts;
     final List<String> bosses;
     final List<String> notBosses;
     final double bossMinHealth;
@@ -121,6 +125,11 @@ public final class EconomySettings {
         unstackableBonus = (int) num(s, "unstackable_bonus");
         bossDropBonus = (int) num(s, "boss_drop_bonus");
         priceMultipliers = numbers(s, "price_multipliers");
+        villagerPriceMultipliers = numbers(s, "villager_price_multipliers");
+        Map<String, Double> boosts = new java.util.TreeMap<>();
+        priceMultipliers.forEach((id, m) -> boosts.merge(id, m, (a, b) -> a * b));
+        villagerPriceMultipliers.forEach((id, m) -> boosts.merge(id, m, (a, b) -> a * b));
+        villagerBoosts = java.util.Collections.unmodifiableMap(boosts);
         bosses = strings(s, "bosses");
         notBosses = strings(s, "not_bosses");
         bossMinHealth = num(s, "boss_min_health");
@@ -185,6 +194,12 @@ public final class EconomySettings {
                 MintMachineEconomy.LOG.warn("[{}] Could not write the default settings: {}", MintMachineEconomy.MOD_ID, e.toString());
             }
         }
+    }
+
+    /** How many times more villagers charge for this item (1 if neither multiplier names it). */
+    double villagerBoost(String id) {
+        Double b = villagerBoosts.get(id);
+        return b == null || b == 0 ? 1 : b;
     }
 
     static void onServerAboutToStart(ServerAboutToStartEvent event) {
@@ -269,7 +284,9 @@ public final class EconomySettings {
                 + "Rechiseled/Chipped variants (chisel_mods) sell for the same as their block. Nothing pays more than villager_cap of what "
                 + "a villager charges. Things that don't stack and are worth less than 1 spur minus rounding aren't bought, since one "
                 + "would pay a whole spur (they still count when pricing what's made from them). "
-                + "price_multipliers are hand-tuned boosts (villagers selling the item charge the same multiple more). "
+                + "price_multipliers are hand-tuned boosts (villagers selling the item charge the same multiple more); a boosted item "
+                + "is never worth less than its cheapest crafting recipe. villager_price_multipliers only make villagers charge more "
+                + "(so the Shipping Bin, capped at villager_cap of a villager's price, can pay what the item is worth). "
                 + "Prices are worked out when a world loads and saved to config/mintmachine_economy/shipping_prices.json; they are worked "
                 + "out again when these settings, the mod list, the number of items or the recipe ids change, or with force_reprice.");
         put(s, "step_markup", 0.10, "step_labor", 0.02, "food_markup", 1.0, "food_labor", 0.25, "rounding", 0.05,
@@ -279,6 +296,9 @@ public final class EconomySettings {
         JsonObject mult = new JsonObject();
         put(mult, "minecraft:golden_carrot", 8, "minecraft:golden_apple", 8, "minecraft:cookie", 2);
         s.add("price_multipliers", mult);
+        JsonObject villagerMult = new JsonObject();
+        put(villagerMult, "minecraft:cake", 8);
+        s.add("villager_price_multipliers", villagerMult);
         s.add("bosses", array("minecraft:wither", "minecraft:ender_dragon", "minecraft:elder_guardian", "minecraft:warden"));
         s.add("not_bosses", new JsonArray());
         put(s, "boss_min_health", 150);

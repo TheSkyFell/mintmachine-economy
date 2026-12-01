@@ -68,8 +68,7 @@ final class VillagerCoins {
     }
 
     private static double boostFor(Item item, EconomySettings s) {
-        Double b = s.priceMultipliers.get(Coins.idOf(item));
-        return b == null || b == 0 ? 1 : b;
+        return s.villagerBoost(Coins.idOf(item));
     }
 
     private record Pick(Coins.Coin coin, int n, double err) {}
@@ -285,7 +284,7 @@ final class VillagerCoins {
         if (done > offers.size()) done = 0;
 
         // Price boosts changed since this villager's trades were converted: rescale those trades
-        String boostKey = boostKey(s.priceMultipliers);
+        String boostKey = boostKey(s.villagerBoosts);
         String oldBoostText = data.getString("coin_boosts");
         if (!oldBoostText.equals(boostKey)) {
             Map<String, Double> oldBoosts = parseBoosts(oldBoostText);
@@ -294,7 +293,7 @@ final class VillagerCoins {
                     MerchantOffer offer = offers.get(i);
                     String rid = Coins.idOf(offer.getResult().getItem());
                     if (Coins.valueOf(rid) > 0) continue; // the villager is buying, not selling
-                    double ratio = orOne(s.priceMultipliers.get(rid)) / orOne(oldBoosts.get(rid));
+                    double ratio = orOne(s.villagerBoosts.get(rid)) / orOne(oldBoosts.get(rid));
                     if (Math.abs(ratio - 1) < 1e-9) continue;
                     String before = describe(offer);
                     MerchantOffer rescaled = remapOffer(offer, spurs -> Math.max(1, Math.round(spurs * ratio)), s);
