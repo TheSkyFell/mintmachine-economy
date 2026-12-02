@@ -95,7 +95,8 @@ final class ShippingPack implements PackResources {
                 out.put(rl, empty);
             }
         }
-        int added = 0, skipped = 0;
+        int added = 0;
+        int skipped = 0;
         for (Map.Entry<String, JsonElement> e : json.getAsJsonObject("trades").entrySet()) {
             String id = e.getKey();
             ResourceLocation itemId = ResourceLocation.tryParse(id);

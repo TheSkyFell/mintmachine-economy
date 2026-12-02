@@ -28,8 +28,8 @@ final class ShippingBinBridge {
     /** The id a price's trade has: shipping_values:namespace/path. Other code relies on this form. */
     static ResourceLocation tradeId(String itemId) {
         int i = itemId.indexOf(':');
-        return ResourceLocation.fromNamespaceAndPath("shipping_values", itemId.substring(0,
-                i) + "/" + itemId.substring(i + 1));
+        return ResourceLocation.fromNamespaceAndPath("shipping_values",
+                itemId.substring(0, i) + "/" + itemId.substring(i + 1));
     }
 
     record Result(int applied, boolean inputsUpdated) {}

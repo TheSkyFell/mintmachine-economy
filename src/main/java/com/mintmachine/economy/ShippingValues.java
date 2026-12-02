@@ -2,6 +2,7 @@ package com.mintmachine.economy;
 
 import java.io.Reader;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -15,6 +16,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
@@ -274,8 +276,9 @@ final class ShippingValues {
 
     private String describeRatio(String m, String anchor) {
         double ratio = factor.get(m) / factor.get(anchor);
-        return ratio >= 1 ? "equal to " + Math.round(ratio) + " " + anchor : "1/" + Math.round(1 / ratio) + " of "
-                + anchor;
+        return ratio >= 1
+                ? "equal to " + Math.round(ratio) + " " + anchor
+                : "1/" + Math.round(1 / ratio) + " of " + anchor;
     }
 
     private Set<String> snapshot() {
@@ -309,11 +312,11 @@ final class ShippingValues {
             }
             return holders.size() + "/" + sum;
         }), "");
-        log("Checking for changes: " + itemSig.split("/")[0] + " items, " + (recipeSig.isEmpty() ? "?"
-                : recipeSig.split("/")[0])
-                + " recipes, " + (modList.isEmpty() ? "?" : String.valueOf(modList.split(",").length)) + " mods");
-        String settingsPrint = "[" + VERSION + "," + s.shippingFingerprint + ",curve=" + s.curve + ",scale=" + s.scale
-                + ",vc=" + s.villagerCurrencySpursPerEmerald + "]";
+        log("Checking for changes: " + itemSig.split("/")[0] + " items, "
+                + (recipeSig.isEmpty() ? "?" : recipeSig.split("/")[0]) + " recipes, "
+                + (modList.isEmpty() ? "?" : String.valueOf(modList.split(",").length)) + " mods");
+        String settingsPrint = "[" + VERSION + "," + s.shippingFingerprint + ",curve=" + s.curve
+                + ",scale=" + s.scale + ",vc=" + s.villagerCurrencySpursPerEmerald + "]";
         String fingerprint = settingsPrint + "|items:" + itemSig + "|recipes:" + recipeSig + "|mods:" + modList;
 
         JsonObject cached = PriceCache.read();
@@ -329,8 +332,8 @@ final class ShippingValues {
                 }
             }
             if (gone > 0) {
-                log(gone + " saved prices are for items that no longer exist (a mod was removed); working prices out "
-                        + "again.");
+                log(gone + " saved prices are for items that no longer exist (a mod was removed); working prices "
+                        + "out again.");
                 same = false;
             }
         }
@@ -355,8 +358,9 @@ final class ShippingValues {
         }
         allIds.sort(Comparator.naturalOrder());
         exists.addAll(allIds);
+        Set<String> excludeIds = new HashSet<>(s.excludeIds);
         for (String id : allIds) {
-            if (s.excludeIds.contains(id) || s.excludeParts.stream().anyMatch(id::contains)) {
+            if (excludeIds.contains(id) || s.excludeParts.stream().anyMatch(id::contains)) {
                 excluded.add(id);
             }
         }
@@ -405,9 +409,8 @@ final class ShippingValues {
         Map<String, Boolean> edible = new HashMap<>();
         int cookingCount = 0;
         for (Rec r : recipes) {
-            boolean food = edible.computeIfAbsent(r.out, id -> foodTagged.contains(id)
-                    || Boolean.TRUE.equals(attempt("food check",
-                    () -> item(id).components().has(DataComponents.FOOD))));
+            boolean food = edible.computeIfAbsent(r.out, id -> foodTagged.contains(id) || Boolean.TRUE.equals(
+                    attempt("food check", () -> item(id).components().has(DataComponents.FOOD))));
             r.cooking = r.ings.size() >= 2 && food;
             if (r.cooking) {
                 cookingCount++;
@@ -524,8 +527,9 @@ final class ShippingValues {
                 + cookingCount + " cooking recipes using the cooking markup");
         log(unsold.size() + " items that don't stack are worth under " + jsNum(minPayout)
                 + " spurs, so the Shipping Bin doesn't buy them (one would pay a whole spur)"
-                + (unsold.isEmpty() ? "" : ", for example " + String.join(", ", unsold.subList(0, Math.min(8,
-                unsold.size())))));
+                + (unsold.isEmpty()
+                        ? ""
+                        : ", for example " + String.join(", ", unsold.subList(0, Math.min(8, unsold.size())))));
         explain(trades);
 
         // ----- Save, and apply if anything changed -----
@@ -563,14 +567,14 @@ final class ShippingValues {
                     : src.contains("recipe") ? "recipe" : "other";
             finalSources.merge(kind, 1, Integer::sum);
         }
-        log("Final price sources: " + finalSources.entrySet().stream().map(e -> e.getValue() + " " + e.getKey())
+        log("Final price sources: " + finalSources.entrySet().stream()
+                .map(e -> e.getValue() + " " + e.getKey())
                 .collect(Collectors.joining(", ")));
         log(VERSION + " | Priced " + saved.size() + " items in " + (System.currentTimeMillis() - started) + " ms: "
                 + baseCount + " base materials, " + primaryCount + " from crafting, " + machineCount
-                + " from machines, "
-                + fallback[0] + " from rarity, " + capped + " capped by villager prices, " + excluded.size()
-                + " excluded, "
-                + unsold.size() + " not bought (don't stack, under " + jsNum(minPayout) + ")");
+                + " from machines, " + fallback[0] + " from rarity, " + capped + " capped by villager prices, "
+                + excluded.size() + " excluded, " + unsold.size() + " not bought (don't stack, under "
+                + jsNum(minPayout) + ")");
 
         JsonObject file = new JsonObject();
         file.addProperty("hash", hash);
@@ -641,8 +645,8 @@ final class ShippingValues {
 
     private void readRecipes(Collection<RecipeHolder<?>> holders) {
         List<RecipeHolder<?>> smithing = new ArrayList<>();
-        KegResults kegs = Objects.requireNonNullElse(attempt("keg pouring recipes", () -> KegResults.of(holders)),
-                KegResults.NONE);
+        KegResults kegs = Objects.requireNonNullElse(
+                attempt("keg pouring recipes", () -> KegResults.of(holders)), KegResults.NONE);
         for (RecipeHolder<?> h : holders) {
             Recipe<?> r = attempt("recipe", h::value);
             if (r == null) {
@@ -705,7 +709,7 @@ final class ShippingValues {
                 }
                 String out = idOf(result.getItem());
                 List<List<String>> list = new ArrayList<>();
-                for (Ingredient ing : new Ingredient[]{st.template, st.base, st.addition}) {
+                for (Ingredient ing : new Ingredient[] {st.template, st.base, st.addition}) {
                     if (ing == null) {
                         continue;
                     }
@@ -805,8 +809,7 @@ final class ShippingValues {
         return pairCount;
     }
 
-    // ------------------------------------------------------------------------------------------ boosted items' recipe
-    // floor
+    // ------------------------------------------------------------------------------------------ recipe floors
 
     /**
      * A boosted item (price_multipliers) with a fixed base value is never worth less than its cheapest crafting
@@ -824,7 +827,7 @@ final class ShippingValues {
             }
         }
         int raised = 0;
-        for (String id : new java.util.TreeSet<>(s.priceMultipliers.keySet())) {
+        for (String id : new TreeSet<>(s.priceMultipliers.keySet())) {
             if (!fixed.contains(id) || excluded.contains(id) || !value.containsKey(id)) {
                 continue;
             }
@@ -882,16 +885,18 @@ final class ShippingValues {
             raised++;
         }
         if (raised > 0) {
-            log(raised + " boosted items priced from their recipe instead of their base: " + String.join(", ",
-                    new java.util.TreeSet<>(noBoost)));
+            log(raised + " boosted items priced from their recipe instead of their base: "
+                    + String.join(", ", new TreeSet<>(noBoost)));
         }
         return raised;
     }
 
     // ------------------------------------------------------------------------------------------ propagation
 
-    /** Prices items from their cheapest recipe, repeating until nothing changes. useRecipe decides which recipes this
-     * pass may use, canSet which items it may price. */
+    /**
+     * Prices items from their cheapest recipe, repeating until nothing changes. useRecipe decides which recipes this
+     * pass may use, canSet which items it may price.
+     */
     private void propagate(Predicate<Rec> useRecipe, Predicate<String> canSet) {
         int[] queue = new int[Math.max(16, recipes.size())];
         int tail = 0;
@@ -948,7 +953,7 @@ final class ShippingValues {
                     for (int u : users) {
                         if (!queued[u] && useRecipe.test(recipes.get(u))) {
                             if (tail == queue.length) {
-                                queue = java.util.Arrays.copyOf(queue, queue.length * 2);
+                                queue = Arrays.copyOf(queue, queue.length * 2);
                             }
                             queue[tail++] = u;
                             queued[u] = true;
@@ -1034,8 +1039,9 @@ final class ShippingValues {
             return;
         }
         JsonObject o = el.getAsJsonObject();
-        String type = o.has("type") && o.get("type").isJsonPrimitive() ? replaceFirst(o.get("type").getAsString(),
-                "minecraft:", "") : "";
+        String type = o.has("type") && o.get("type").isJsonPrimitive()
+                ? replaceFirst(o.get("type").getAsString(), "minecraft:", "")
+                : "";
         if (type.equals("item") && o.has("name")) {
             bossDrops.add(o.get("name").getAsString());
         }
@@ -1083,8 +1089,8 @@ final class ShippingValues {
         }
         tier = Math.max(0, Math.min(tier, s.fallbackTiers.length - 1));
         value.put(id, s.fallbackTiers[tier]);
-        source.put(id, "rarity fallback (" + rarity.toLowerCase(Locale.ROOT) + (notes.isEmpty() ? "" : " "
-                + String.join(" ", notes)) + ")");
+        source.put(id, "rarity fallback (" + rarity.toLowerCase(Locale.ROOT)
+                + (notes.isEmpty() ? "" : " " + String.join(" ", notes)) + ")");
         counts[0]++;
         if (!notes.isEmpty()) {
             counts[1]++;
@@ -1204,8 +1210,10 @@ final class ShippingValues {
 
     // ------------------------------------------------------------------------------------------ trades
 
-    /** Anything worth a spur or more sells one at a time, paid in the largest coin that fits. Cheaper things sell in
-     * batches for 1 spur. Unstackable items always sell one at a time. */
+    /**
+     * Anything worth a spur or more sells one at a time, paid in the largest coin that fits. Cheaper things sell in
+     * batches for 1 spur. Unstackable items always sell one at a time.
+     */
     private Sale buildTrade(double v, int maxStack) {
         if (v < 1) {
             if (maxStack <= 1) {
@@ -1247,8 +1255,10 @@ final class ShippingValues {
         return buildTrade(v, maxStack);
     }
 
-    /** Storage groups pay consistently: the smallest member that sells one at a time (usually the ingot) sets the
-     * rate, bigger members pay exactly that many times more, smaller ones sell in batches. */
+    /**
+     * Storage groups pay consistently: the smallest member that sells one at a time (usually the ingot) sets the rate,
+     * bigger members pay exactly that many times more, smaller ones sell in batches.
+     */
     private void storageGroupRates(Map<String, Sale> trades) {
         groupMembers.forEach((root, members) -> {
             List<String> ms = new ArrayList<>();
@@ -1328,8 +1338,10 @@ final class ShippingValues {
         });
     }
 
-    /** Rechiseled and Chipped variants sell for the same as the block they come from (done last, so they copy the
-     * block's final price). Rechiseled slabs are worth half a block and stairs a full block. */
+    /**
+     * Rechiseled and Chipped variants sell for the same as the block they come from (done last, so they copy the
+     * block's final price). Rechiseled slabs are worth half a block and stairs a full block.
+     */
     private int chiselVariants(Map<String, Sale> trades) {
         int chiselCount = 0;
         try {
@@ -1345,8 +1357,8 @@ final class ShippingValues {
             Set<String> halfBlocks = new HashSet<>();
             // In tag id order: a block in two groups (a leaves group and a hedge group, say) takes the price of the
             // group read last, which must be the same one every time
-            List<Pair<TagKey<Item>,
-                    HolderSet.Named<Item>>> tagList = new ArrayList<>(BuiltInRegistries.ITEM.getTags().toList());
+            List<Pair<TagKey<Item>, HolderSet.Named<Item>>> tagList =
+                    new ArrayList<>(BuiltInRegistries.ITEM.getTags().toList());
             tagList.sort(Comparator.comparing(p -> p.getFirst().location().toString()));
             for (Pair<TagKey<Item>, HolderSet.Named<Item>> pair : tagList) {
                 ResourceLocation tagId = pair.getFirst().location();
@@ -1408,8 +1420,9 @@ final class ShippingValues {
                         Sale to = trades.get(origin);
                         double v = to.payout() / 2;
                         Sale half = exactTrade(v, maxStackOf(m));
-                        trades.put(m, Math.abs(half.payout() - v) < 1e-6 ? half : new Sale(to.count * 2, to.coin,
-                                to.coinCount));
+                        trades.put(m, Math.abs(half.payout() - v) < 1e-6
+                                ? half
+                                : new Sale(to.count * 2, to.coin, to.coinCount));
                         value.put(m, v);
                         source.put(m, "chiseled from " + origin + " (slab, half)");
                     } else {
@@ -1453,8 +1466,8 @@ final class ShippingValues {
                     }
                     parts.add(best != null ? best + "=" + fmt(value.get(best)) : items.get(0) + "=unpriced");
                 }
-                log("    " + r.type + " " + r.id + (r.primary ? "" : " [machine]") + ": " + String.join(", ",
-                        parts) + " -> makes " + r.count);
+                log("    " + r.type + " " + r.id + (r.primary ? "" : " [machine]") + ": " + String.join(", ", parts)
+                        + " -> makes " + r.count);
             }
         }
     }

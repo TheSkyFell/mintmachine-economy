@@ -83,8 +83,8 @@ public final class ClientPrices {
         for (PricesPayload.Entry e : entries) {
             String id = BuiltInRegistries.ITEM.getKey(e.item()).toString();
             IngredientAndCount input = new IngredientAndCount(Ingredient.of(e.item()), e.count());
-            trades.put(ShippingBinBridge.tradeId(id), new Trade(input, new ItemStack(e.coin(), e.coinCount()),
-                    Optional.empty()));
+            Trade trade = new Trade(input, new ItemStack(e.coin(), e.coinCount()), Optional.empty());
+            trades.put(ShippingBinBridge.tradeId(id), trade);
             newDetails.put(id, new Detail(e.value(), e.source()));
         }
         try {

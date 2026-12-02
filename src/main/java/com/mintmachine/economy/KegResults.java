@@ -31,8 +31,8 @@ import net.minecraft.world.item.crafting.RecipeHolder;
  */
 final class KegResults {
     static final String FERMENTING = "umpaz.brewinandchewin.common.crafting.KegFermentingRecipe";
-    private static final ResourceLocation POURING = ResourceLocation.fromNamespaceAndPath("brewinandchewin",
-            "keg_pouring");
+    private static final ResourceLocation POURING =
+            ResourceLocation.fromNamespaceAndPath("brewinandchewin", "keg_pouring");
 
     /** For packs without Brewin' and Chewin'. */
     static final KegResults NONE = new KegResults(List.of());
@@ -53,8 +53,8 @@ final class KegResults {
         if (found.isEmpty()) {
             return NONE;
         }
-        found.sort(Comparator.<RecipeHolder<?>,
-                Boolean>comparing(h -> isStrict(h.value())).thenComparing(h -> h.id().toString()));
+        found.sort(Comparator.<RecipeHolder<?>, Boolean>comparing(h -> isStrict(h.value()))
+                .thenComparing(h -> h.id().toString()));
         List<Recipe<?>> recipes = new ArrayList<>();
         for (RecipeHolder<?> h : found) {
             recipes.add(h.value());

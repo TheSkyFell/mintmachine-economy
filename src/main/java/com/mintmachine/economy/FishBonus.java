@@ -158,8 +158,9 @@ final class FishBonus {
             return;
         }
         Map<ResourceLocation, Trade> trades = ShippingBin.getTradeManager().getTrades();
-        for (Map.Entry<UUID, Pair<CommonHandler,
-                CommonHandler>> entry : ShippingBinInventories.getOrCreateInstance(server).getHandlerMap().entrySet()) {
+        Map<UUID, Pair<CommonHandler, CommonHandler>> bins =
+                ShippingBinInventories.getOrCreateInstance(server).getHandlerMap();
+        for (Map.Entry<UUID, Pair<CommonHandler, CommonHandler>> entry : bins.entrySet()) {
             CommonHandler input = entry.getValue().getKey();
             CommonHandler output = entry.getValue().getValue();
             if (input.isEmpty()) {
@@ -211,8 +212,8 @@ final class FishBonus {
             }
 
             if (!sold.isEmpty()) {
-                MintMachineEconomy.LOG.info(LOG + entry.getKey() + ": " + String.join(", ",
-                        sold) + " for " + total + " spurs");
+                MintMachineEconomy.LOG.info(LOG + entry.getKey() + ": " + String.join(", ", sold) + " for " + total
+                        + " spurs");
                 if (player != null) {
                     player.sendSystemMessage(Component.literal("§6Shipping Bin:§r sold " + String.join(", ", sold)
                             + " for §e" + coinText(toCoins(total)) + "§r"));

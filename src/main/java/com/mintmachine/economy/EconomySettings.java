@@ -7,9 +7,11 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
@@ -133,10 +135,10 @@ public final class EconomySettings {
         bossDropBonus = (int) num(s, "boss_drop_bonus");
         priceMultipliers = numbers(s, "price_multipliers");
         villagerPriceMultipliers = numbers(s, "villager_price_multipliers");
-        Map<String, Double> boosts = new java.util.TreeMap<>();
+        Map<String, Double> boosts = new TreeMap<>();
         priceMultipliers.forEach((id, m) -> boosts.merge(id, m, (a, b) -> a * b));
         villagerPriceMultipliers.forEach((id, m) -> boosts.merge(id, m, (a, b) -> a * b));
-        villagerBoosts = java.util.Collections.unmodifiableMap(boosts);
+        villagerBoosts = Collections.unmodifiableMap(boosts);
         bosses = strings(s, "bosses");
         notBosses = strings(s, "not_bosses");
         bossMinHealth = num(s, "boss_min_health");

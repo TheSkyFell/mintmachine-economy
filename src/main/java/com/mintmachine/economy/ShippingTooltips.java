@@ -119,19 +119,18 @@ final class ShippingTooltips {
     }
 
     // ------------------------------------------------------------------------------------------ fish
-    private static DataComponentType<?> fishInfo;
-    private static boolean fishLooked;
+    /** Starcatcher's caught-fish component, looked up on first use (null without Starcatcher). */
+    private static final class FishComponent {
+        static final DataComponentType<?> TYPE =
+                BuiltInRegistries.DATA_COMPONENT_TYPE.get(ResourceLocation.parse("starcatcher:caught_fish_info"));
+    }
 
     private static CaughtFishInfo fishInfo(ItemStack stack) {
-        if (!fishLooked) {
-            fishLooked = true;
-            fishInfo = BuiltInRegistries.DATA_COMPONENT_TYPE.get(ResourceLocation.parse(
-                    "starcatcher:caught_fish_info"));
-        }
-        if (fishInfo == null) {
+        DataComponentType<?> type = FishComponent.TYPE;
+        if (type == null) {
             return null;
         }
-        return stack.get(fishInfo) instanceof CaughtFishInfo info ? info : null;
+        return stack.get(type) instanceof CaughtFishInfo info ? info : null;
     }
 
     // ------------------------------------------------------------------------------------------ tooltip
@@ -175,16 +174,17 @@ final class ShippingTooltips {
         if (info != null && bonus > 1) {
             long prize = Math.round((double) coinValue * pay.getCount() / batch * bonus * stack.getCount());
             if (prize >= 1) {
-                out.add(Component.literal("Ships for " + spurs(prize) + (stack.getCount() > 1 ? " for the stack" : ""))
-                        .withStyle(ChatFormatting.GOLD));
-                String why = info.golden() ? "Golden fish: x" + trim(bonus)
+                String text = "Ships for " + spurs(prize) + (stack.getCount() > 1 ? " for the stack" : "");
+                out.add(Component.literal(text).withStyle(ChatFormatting.GOLD));
+                String why = info.golden()
+                        ? "Golden fish: x" + trim(bonus)
                         : "Top " + (int) Math.max(1, Math.ceil(info.percentile())) + "% by size: x" + trim(bonus);
                 out.add(Component.literal(why).withStyle(ChatFormatting.YELLOW));
                 return;
             }
         }
-        out.add(Component.literal("Ships for " + coins(coin, pay.getCount()) + (batch == 1 ? " each" : " per " + batch))
-                .withStyle(ChatFormatting.GOLD));
+        String ships = "Ships for " + coins(coin, pay.getCount()) + (batch == 1 ? " each" : " per " + batch);
+        out.add(Component.literal(ships).withStyle(ChatFormatting.GOLD));
         if (Screen.hasShiftDown()) {
             double worth = Double.NaN;
             String from = null;
@@ -212,11 +212,12 @@ final class ShippingTooltips {
             if (sets > 0) {
                 int left = count - sets * batch;
                 long paid = (long) sets * pay.getCount();
-                String worthText = paid * coinValue >= 64 && coinValue < 64 ? " (worth " + spurs(paid * coinValue)
-                        + ")" : "";
-                out.add(Component.literal("This stack: " + coins(coin,
-                        paid) + worthText + (left > 0 ? ", " + left + " left over" : ""))
-                        .withStyle(ChatFormatting.GRAY));
+                String worthText = paid * coinValue >= 64 && coinValue < 64
+                        ? " (worth " + spurs(paid * coinValue) + ")"
+                        : "";
+                String text = "This stack: " + coins(coin, paid) + worthText
+                        + (left > 0 ? ", " + left + " left over" : "");
+                out.add(Component.literal(text).withStyle(ChatFormatting.GRAY));
             } else {
                 out.add(Component.literal("Needs " + batch + " to sell").withStyle(ChatFormatting.GRAY));
             }

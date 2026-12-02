@@ -1,6 +1,7 @@
 package com.mintmachine.economy;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -258,7 +259,9 @@ final class CoinChange {
     static Ensure ensure(Player player, int[] want) {
         Inventory inv = player.getInventory();
         int[] c = countCoins(inv);
-        boolean done = true, broke = false, noRoom = false;
+        boolean done = true;
+        boolean broke = false;
+        boolean noRoom = false;
         for (int i = 0; i < N && done; i++) {
             while (c[i] < want[i]) {
                 int j = i + 1;
@@ -475,8 +478,8 @@ final class CoinChange {
     private static Session startSession(ServerPlayer player, MerchantMenu menu) {
         Session s = new Session(menu.containerId, valueOf(countCoins(player.getInventory())), cardAccount(player));
         sessions.put(player.getUUID(), s);
-        log(player.getGameProfile().getName() + " opened a trade screen with " + fmt(s.start) + (s.account != null
-                ? ", bank card in offhand" : ""));
+        log(player.getGameProfile().getName() + " opened a trade screen with " + fmt(s.start)
+                + (s.account != null ? ", bank card in offhand" : ""));
         return s;
     }
 
@@ -494,8 +497,8 @@ final class CoinChange {
                 inSlots[ci] += st.getCount();
             }
         }
-        long budget = valueOf(pocket) + valueOf(inSlots) + (s.account != null ? Math.max(0,
-                s.account.getMaxWithdrawal()) : 0);
+        long bank = s.account != null ? Math.max(0, s.account.getMaxWithdrawal()) : 0;
+        long budget = valueOf(pocket) + valueOf(inSlots) + bank;
 
         // Each trade's price in coins (with the villager's discounts and demand)
         List<Need> trades = new ArrayList<>();
@@ -506,7 +509,7 @@ final class CoinChange {
             }
             int[] r = zero();
             boolean paid = false;
-            for (ItemStack cost : new ItemStack[]{offer.getCostA(), offer.getCostB()}) {
+            for (ItemStack cost : new ItemStack[] {offer.getCostA(), offer.getCostB()}) {
                 int cq = coinOf(cost);
                 if (cq >= 0) {
                     r[cq] += cost.getCount();
@@ -522,7 +525,7 @@ final class CoinChange {
         }
 
         // Change for as many trades as the budget covers, cheapest first
-        trades.sort((a, b) -> Long.compare(a.value, b.value));
+        trades.sort(Comparator.comparingLong(Need::value));
         int[] need = zero();
         for (Need t : trades) {
             int[] next = need.clone();

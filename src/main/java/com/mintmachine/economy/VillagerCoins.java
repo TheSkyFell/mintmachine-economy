@@ -54,8 +54,10 @@ final class VillagerCoins {
 
     // -------------------------------------------------------------------------------------------- pricing
 
-    /** How many emeralds a stack is worth (0 means it isn't currency). Coins in a trade not yet converted were put
-     * there by Villager Currency. */
+    /**
+     * How many emeralds a stack is worth (0 means it isn't currency). Coins in a trade not yet converted were put there
+     * by Villager Currency.
+     */
     static double emeraldsIn(Item item, int count, EconomySettings s) {
         String id = Coins.idOf(item);
         if (id.equals("minecraft:emerald")) {
@@ -410,9 +412,12 @@ final class VillagerCoins {
     }
 
     // Easy Villagers trader and auto trader blocks keep their villager inside the block
-    private static final Map<Class<?>, Optional<Method[]>> VILLAGER_BLOCKS = new ConcurrentHashMap<>();
+    /** A trader block's getVillagerEntity, and its saveVillagerEntity if it has one (else null). */
+    private record VillagerAccess(Method villager, Method save) {}
 
-    private static Optional<Method[]> villagerMethods(Class<?> type) {
+    private static final Map<Class<?>, Optional<VillagerAccess>> VILLAGER_BLOCKS = new ConcurrentHashMap<>();
+
+    private static Optional<VillagerAccess> villagerMethods(Class<?> type) {
         return VILLAGER_BLOCKS.computeIfAbsent(type, t -> {
             try {
                 Method get = t.getMethod("getVillagerEntity");
@@ -422,7 +427,7 @@ final class VillagerCoins {
                 } catch (NoSuchMethodException ignored) {
                     // optional
                 }
-                return Optional.of(new Method[]{get, save});
+                return Optional.of(new VillagerAccess(get, save));
             } catch (NoSuchMethodException | SecurityException e) {
                 return Optional.empty();
             }
@@ -437,15 +442,15 @@ final class VillagerCoins {
         if (be == null) {
             return;
         }
-        Optional<Method[]> methods = villagerMethods(be.getClass());
+        Optional<VillagerAccess> methods = villagerMethods(be.getClass());
         if (methods.isEmpty()) {
             return;
         }
         try {
-            Object villager = methods.get()[0].invoke(be);
+            Object villager = methods.get().villager().invoke(be);
             if (villager instanceof Entity entity && coinify(entity, "trader block")) {
-                if (methods.get()[1] != null) {
-                    methods.get()[1].invoke(be);
+                if (methods.get().save() != null) {
+                    methods.get().save().invoke(be);
                 }
                 be.setChanged();
             }

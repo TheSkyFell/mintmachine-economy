@@ -28,8 +28,8 @@ public record PricesPayload(int batch, int part, int parts, List<Entry> entries)
 
     private static final StreamCodec<RegistryFriendlyByteBuf, Item> ITEM = ByteBufCodecs.registry(Registries.ITEM);
 
-    public static final StreamCodec<RegistryFriendlyByteBuf, PricesPayload> CODEC = StreamCodec.of(PricesPayload::write,
-            PricesPayload::read);
+    public static final StreamCodec<RegistryFriendlyByteBuf, PricesPayload> CODEC =
+            StreamCodec.of(PricesPayload::write, PricesPayload::read);
 
     private static void write(RegistryFriendlyByteBuf buf, PricesPayload p) {
         buf.writeVarInt(p.batch);
