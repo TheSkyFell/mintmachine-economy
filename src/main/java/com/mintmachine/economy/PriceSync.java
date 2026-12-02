@@ -51,17 +51,25 @@ public final class PriceSync {
         parts = split(trades);
         int sent = 0;
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-            if (send(player)) sent++;
+            if (send(player)) {
+                sent++;
+            }
         }
-        if (sent > 0) MintMachineEconomy.LOG.info(ShippingValues.LOG + "Sent the new prices to {} players", sent);
+        if (sent > 0) {
+            MintMachineEconomy.LOG.info(ShippingValues.LOG + "Sent the new prices to {} players", sent);
+        }
     }
 
     private static void onPlayerLoggedIn(PlayerEvent.PlayerLoggedInEvent event) {
-        if (!(event.getEntity() instanceof ServerPlayer player)) return;
+        if (!(event.getEntity() instanceof ServerPlayer player)) {
+            return;
+        }
         if (parts == null) {
             // Prices weren't worked out this session (they failed, or the world is still loading): use the saved file
             JsonObject file = PriceCache.read();
-            if (file == null || !file.has("trades")) return;
+            if (file == null || !file.has("trades")) {
+                return;
+            }
             parts = split(file.getAsJsonObject("trades"));
         }
         send(player);
@@ -73,7 +81,9 @@ public final class PriceSync {
 
     private static boolean send(ServerPlayer player) {
         List<PricesPayload> p = parts;
-        if (p == null || p.isEmpty() || !player.connection.hasChannel(PricesPayload.TYPE)) return false;
+        if (p == null || p.isEmpty() || !player.connection.hasChannel(PricesPayload.TYPE)) {
+            return false;
+        }
         PacketDistributor.sendToPlayer(player, p.get(0), p.subList(1, p.size()).toArray(new PricesPayload[0]));
         return true;
     }
@@ -83,15 +93,21 @@ public final class PriceSync {
         for (Map.Entry<String, JsonElement> e : trades.entrySet()) {
             try {
                 ResourceLocation id = ResourceLocation.tryParse(e.getKey());
-                if (id == null || !BuiltInRegistries.ITEM.containsKey(id)) continue;
+                if (id == null || !BuiltInRegistries.ITEM.containsKey(id)) {
+                    continue;
+                }
                 JsonArray t = e.getValue().getAsJsonArray();
                 ResourceLocation coinId = ResourceLocation.tryParse(t.get(1).getAsString());
-                if (coinId == null || !BuiltInRegistries.ITEM.containsKey(coinId)) continue;
+                if (coinId == null || !BuiltInRegistries.ITEM.containsKey(coinId)) {
+                    continue;
+                }
                 Item item = BuiltInRegistries.ITEM.get(id);
                 Item coin = BuiltInRegistries.ITEM.get(coinId);
                 double value = t.size() > 3 ? t.get(3).getAsDouble() : Double.NaN;
                 String source = t.size() > 4 ? t.get(4).getAsString() : "";
-                if (source.length() > 1000) source = source.substring(0, 1000);
+                if (source.length() > 1000) {
+                    source = source.substring(0, 1000);
+                }
                 all.add(new PricesPayload.Entry(item, t.get(0).getAsInt(), coin, t.get(2).getAsInt(), value, source));
             } catch (RuntimeException ex) {
                 // a malformed entry: leave it out

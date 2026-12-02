@@ -17,19 +17,31 @@ final class CreateShops {
 
     static void onEntityInteractSpecific(PlayerInteractEvent.EntityInteractSpecific event) {
         if (!EconomySettings.get().shops || !(event.getEntity() instanceof ServerPlayer player)
-                || event.getHand() != InteractionHand.MAIN_HAND || !CoinChange.ready()) return;
+                || event.getHand() != InteractionHand.MAIN_HAND || !CoinChange.ready()) {
+            return;
+        }
         try {
             ItemStack list = player.getMainHandItem();
-            if (list.isEmpty() || !Coins.idOf(list.getItem()).equals("create:shopping_list")) return;
-            if (CoinChange.isAnyCard(player.getOffhandItem())) return; // the card pays
-            if (StockTickerInteractionHandler.getStockTickerPosition(event.getTarget()) == null) return;
+            if (list.isEmpty() || !Coins.idOf(list.getItem()).equals("create:shopping_list")) {
+                return;
+            }
+            if (CoinChange.isAnyCard(player.getOffhandItem())) {
+                return; // the card pays
+            }
+            if (StockTickerInteractionHandler.getStockTickerPosition(event.getTarget()) == null) {
+                return;
+            }
             ShoppingListItem.ShoppingList shopping = ShoppingListItem.getList(list);
-            if (shopping == null) return;
+            if (shopping == null) {
+                return;
+            }
             List<BigItemStack> stacks = shopping.bakeEntries(event.getLevel(), null).getSecond().getStacksByCount();
             int[] price = CoinChange.zero();
             for (BigItemStack big : stacks) {
                 int ci = CoinChange.coinOf(big.stack);
-                if (ci >= 0) price[ci] += big.count;
+                if (ci >= 0) {
+                    price[ci] += big.count;
+                }
             }
             CoinChange.payExact(player, price, 1);
         } catch (Exception | LinkageError e) {

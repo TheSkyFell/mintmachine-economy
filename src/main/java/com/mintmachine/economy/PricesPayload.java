@@ -21,12 +21,15 @@ public record PricesPayload(int batch, int part, int parts, List<Entry> entries)
     public static final Type<PricesPayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(MintMachineEconomy.MOD_ID, "shipping_prices"));
 
-    /** One price: count items sell for coinCount of coin. value (in spurs) and source are the details the tooltips show. */
+    /**
+     * One price: count items sell for coinCount of coin. value (in spurs) and source are the details the tooltips show.
+     */
     public record Entry(Item item, int count, Item coin, int coinCount, double value, String source) {}
 
     private static final StreamCodec<RegistryFriendlyByteBuf, Item> ITEM = ByteBufCodecs.registry(Registries.ITEM);
 
-    public static final StreamCodec<RegistryFriendlyByteBuf, PricesPayload> CODEC = StreamCodec.of(PricesPayload::write, PricesPayload::read);
+    public static final StreamCodec<RegistryFriendlyByteBuf, PricesPayload> CODEC = StreamCodec.of(PricesPayload::write,
+            PricesPayload::read);
 
     private static void write(RegistryFriendlyByteBuf buf, PricesPayload p) {
         buf.writeVarInt(p.batch);
@@ -48,10 +51,13 @@ public record PricesPayload(int batch, int part, int parts, List<Entry> entries)
         int part = buf.readVarInt();
         int parts = buf.readVarInt();
         int size = buf.readVarInt();
-        if (size < 0 || size > PART_SIZE) throw new IllegalArgumentException("Too many prices in one part: " + size);
+        if (size < 0 || size > PART_SIZE) {
+            throw new IllegalArgumentException("Too many prices in one part: " + size);
+        }
         List<Entry> entries = new ArrayList<>(size);
         for (int i = 0; i < size; i++) {
-            entries.add(new Entry(ITEM.decode(buf), buf.readVarInt(), ITEM.decode(buf), buf.readVarInt(), buf.readDouble(), buf.readUtf(1024)));
+            entries.add(new Entry(ITEM.decode(buf), buf.readVarInt(), ITEM.decode(buf), buf.readVarInt(),
+                    buf.readDouble(), buf.readUtf(1024)));
         }
         return new PricesPayload(batch, part, parts, entries);
     }

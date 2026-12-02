@@ -54,27 +54,44 @@ final class TradeDrops {
     }
 
     private static void onVillagerTrades(VillagerTradesEvent event) {
-        if (EconomySettings.get().droppedTradeResults.isEmpty()) return;
+        if (EconomySettings.get().droppedTradeResults.isEmpty()) {
+            return;
+        }
         int removed = 0;
-        for (List<VillagerTrades.ItemListing> list : event.getTrades().values()) removed += filter(list);
-        if (removed > 0) MintMachineEconomy.LOG.info("[villager_trades] Dropped {} offer(s) from {}", removed, event.getType());
+        for (List<VillagerTrades.ItemListing> list : event.getTrades().values()) {
+            removed += filter(list);
+        }
+        if (removed > 0) {
+            MintMachineEconomy.LOG.info("[villager_trades] Dropped {} offer(s) from {}", removed, event.getType());
+        }
     }
 
     private static void onWandererTrades(WandererTradesEvent event) {
-        if (EconomySettings.get().droppedTradeResults.isEmpty()) return;
+        if (EconomySettings.get().droppedTradeResults.isEmpty()) {
+            return;
+        }
         int removed = filter(event.getGenericTrades()) + filter(event.getRareTrades());
-        if (removed > 0) MintMachineEconomy.LOG.info("[villager_trades] Dropped {} wandering trader offer(s)", removed);
+        if (removed > 0) {
+            MintMachineEconomy.LOG.info("[villager_trades] Dropped {} wandering trader offer(s)", removed);
+        }
     }
 
     private static void onInteract(PlayerInteractEvent.EntityInteract event) {
-        if (event.getLevel().isClientSide() || !(event.getTarget() instanceof AbstractVillager villager)) return;
-        if (EconomySettings.get().droppedTradeResults.isEmpty()) return;
+        if (event.getLevel().isClientSide() || !(event.getTarget() instanceof AbstractVillager villager)) {
+            return;
+        }
+        if (EconomySettings.get().droppedTradeResults.isEmpty()) {
+            return;
+        }
         MerchantOffers offers = villager.getOffers();
         int before = offers.size();
-        if (before == 0) return;
+        if (before == 0) {
+            return;
+        }
         offers.removeIf(o -> dropped(o.getResult()));
         if (offers.size() < before) {
-            MintMachineEconomy.LOG.info("[villager_trades] Took {} offer(s) off a {}", before - offers.size(), villager.getType().getDescriptionId());
+            MintMachineEconomy.LOG.info("[villager_trades] Took {} offer(s) off a {}", before - offers.size(),
+                    villager.getType().getDescriptionId());
         }
     }
 }

@@ -31,7 +31,9 @@ final class PriceCache {
     /** The saved prices, or null if there are none or they can't be read. */
     static JsonObject read() {
         Path path = file();
-        if (!Files.exists(path)) return null;
+        if (!Files.exists(path)) {
+            return null;
+        }
         try (Reader reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
             JsonElement json = JsonParser.parseReader(reader);
             return json.isJsonObject() ? json.getAsJsonObject() : null;

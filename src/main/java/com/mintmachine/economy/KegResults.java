@@ -26,11 +26,13 @@ import net.minecraft.world.item.crafting.RecipeHolder;
  * <p>
  * Read by reflection (Brewin' and Chewin' 4.5.0): {@code KegFermentingRecipe.getResult()} is an
  * {@code Either<AbstractedFluidStack, ItemStack>}; {@code KegPouringRecipe} has {@code getRawFluid()},
- * {@code isStrict()} and {@code getOutput()}; {@code AbstractedFluidStack.matches(other)} compares fluid and components.
+ * {@code isStrict()} and {@code getOutput()}; {@code AbstractedFluidStack.matches(other)} compares fluid and
+ * components.
  */
 final class KegResults {
     static final String FERMENTING = "umpaz.brewinandchewin.common.crafting.KegFermentingRecipe";
-    private static final ResourceLocation POURING = ResourceLocation.fromNamespaceAndPath("brewinandchewin", "keg_pouring");
+    private static final ResourceLocation POURING = ResourceLocation.fromNamespaceAndPath("brewinandchewin",
+            "keg_pouring");
 
     /** For packs without Brewin' and Chewin'. */
     static final KegResults NONE = new KegResults(List.of());
@@ -44,12 +46,19 @@ final class KegResults {
     static KegResults of(Collection<RecipeHolder<?>> holders) {
         List<RecipeHolder<?>> found = new ArrayList<>();
         for (RecipeHolder<?> h : holders) {
-            if (POURING.equals(BuiltInRegistries.RECIPE_TYPE.getKey(h.value().getType()))) found.add(h);
+            if (POURING.equals(BuiltInRegistries.RECIPE_TYPE.getKey(h.value().getType()))) {
+                found.add(h);
+            }
         }
-        if (found.isEmpty()) return NONE;
-        found.sort(Comparator.<RecipeHolder<?>, Boolean>comparing(h -> isStrict(h.value())).thenComparing(h -> h.id().toString()));
+        if (found.isEmpty()) {
+            return NONE;
+        }
+        found.sort(Comparator.<RecipeHolder<?>,
+                Boolean>comparing(h -> isStrict(h.value())).thenComparing(h -> h.id().toString()));
         List<Recipe<?>> recipes = new ArrayList<>();
-        for (RecipeHolder<?> h : found) recipes.add(h.value());
+        for (RecipeHolder<?> h : found) {
+            recipes.add(h.value());
+        }
         return new KegResults(recipes);
     }
 
@@ -61,9 +70,13 @@ final class KegResults {
     ItemStack resultOf(Recipe<?> recipe) throws ReflectiveOperationException {
         Either<?, ?> result = (Either<?, ?>) recipe.getClass().getMethod("getResult").invoke(recipe);
         Optional<?> item = result.right();
-        if (item.isPresent()) return ((ItemStack) item.get()).copy();
+        if (item.isPresent()) {
+            return ((ItemStack) item.get()).copy();
+        }
         Optional<?> fluid = result.left();
-        if (fluid.isEmpty()) return ItemStack.EMPTY;
+        if (fluid.isEmpty()) {
+            return ItemStack.EMPTY;
+        }
         for (Recipe<?> p : pouring) {
             Object raw = p.getClass().getMethod("getRawFluid").invoke(p);
             if (raw != null && Boolean.TRUE.equals(matches(raw, fluid.get()))) {
@@ -75,7 +88,8 @@ final class KegResults {
 
     private static Object matches(Object raw, Object fluid) throws ReflectiveOperationException {
         for (Method m : raw.getClass().getMethods()) {
-            if (m.getName().equals("matches") && m.getParameterCount() == 1 && m.getParameterTypes()[0].isInstance(fluid)) {
+            if (m.getName().equals("matches") && m.getParameterCount() == 1
+                    && m.getParameterTypes()[0].isInstance(fluid)) {
                 return m.invoke(raw, fluid);
             }
         }

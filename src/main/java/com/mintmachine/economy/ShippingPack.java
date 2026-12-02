@@ -42,7 +42,9 @@ final class ShippingPack implements PackResources {
     private static final String TRADES = "trades/";
 
     static void onAddPackFinders(AddPackFindersEvent event) {
-        if (event.getPackType() != PackType.SERVER_DATA) return;
+        if (event.getPackType() != PackType.SERVER_DATA) {
+            return;
+        }
         PackLocationInfo info = new PackLocationInfo(ID, Component.literal("Mint & Machine Shipping Bin prices"),
                 PackSource.BUILT_IN, Optional.empty());
         Pack.ResourcesSupplier supplier = new Pack.ResourcesSupplier() {
@@ -58,8 +60,12 @@ final class ShippingPack implements PackResources {
         };
         Pack pack = Pack.readMetaAndCreate(info, supplier, PackType.SERVER_DATA,
                 new PackSelectionConfig(true, Pack.Position.TOP, false));
-        if (pack != null) event.addRepositorySource(consumer -> consumer.accept(pack));
-        else MintMachineEconomy.LOG.error("[{}] Could not create the Shipping Bin prices data pack", MintMachineEconomy.MOD_ID);
+        if (pack != null) {
+            event.addRepositorySource(consumer -> consumer.accept(pack));
+        } else {
+            MintMachineEconomy.LOG.error("[{}] Could not create the Shipping Bin prices data pack",
+                    MintMachineEconomy.MOD_ID);
+        }
     }
 
     private final PackLocationInfo location;
@@ -71,18 +77,23 @@ final class ShippingPack implements PackResources {
 
     /** Built when first needed, from the saved prices as they are now. */
     private synchronized Map<ResourceLocation, byte[]> files() {
-        if (files != null) return files;
+        if (files != null) {
+            return files;
+        }
         Map<ResourceLocation, byte[]> out = new LinkedHashMap<>();
         JsonObject json = PriceCache.read();
         if (json == null || !json.has("trades") || !json.get("trades").isJsonObject()) {
-            MintMachineEconomy.LOG.info(ShippingValues.LOG + "No saved prices yet; they will be worked out when the world finishes loading.");
+            MintMachineEconomy.LOG.info(ShippingValues.LOG
+                    + "No saved prices yet; they will be worked out when the world finishes loading.");
             files = out;
             return out;
         }
         byte[] empty = "{}".getBytes(StandardCharsets.UTF_8);
         for (String name : EconomySettings.get().defaultTrades) {
             ResourceLocation rl = ResourceLocation.tryBuild("shippingbin", TRADES + name + ".json");
-            if (rl != null) out.put(rl, empty);
+            if (rl != null) {
+                out.put(rl, empty);
+            }
         }
         int added = 0, skipped = 0;
         for (Map.Entry<String, JsonElement> e : json.getAsJsonObject("trades").entrySet()) {
@@ -106,7 +117,8 @@ final class ShippingPack implements PackResources {
                 output.addProperty("count", t.get(2).getAsInt());
                 trade.add("output", output);
                 ResourceLocation tradeId = ShippingBinBridge.tradeId(id);
-                out.put(tradeId.withPrefix(TRADES).withSuffix(".json"), trade.toString().getBytes(StandardCharsets.UTF_8));
+                out.put(tradeId.withPrefix(TRADES).withSuffix(".json"),
+                        trade.toString().getBytes(StandardCharsets.UTF_8));
                 added++;
             } catch (Exception ex) {
                 skipped++;
@@ -137,14 +149,18 @@ final class ShippingPack implements PackResources {
     @Nullable
     @Override
     public IoSupplier<InputStream> getResource(PackType type, ResourceLocation location) {
-        if (type != PackType.SERVER_DATA) return null;
+        if (type != PackType.SERVER_DATA) {
+            return null;
+        }
         byte[] data = files().get(location);
         return data == null ? null : () -> new ByteArrayInputStream(data);
     }
 
     @Override
     public void listResources(PackType type, String namespace, String path, ResourceOutput output) {
-        if (type != PackType.SERVER_DATA) return;
+        if (type != PackType.SERVER_DATA) {
+            return;
+        }
         String prefix = path.endsWith("/") ? path : path + "/";
         for (Map.Entry<ResourceLocation, byte[]> e : files().entrySet()) {
             ResourceLocation rl = e.getKey();

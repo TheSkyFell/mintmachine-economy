@@ -53,7 +53,9 @@ final class ShippingTooltips {
 
     private static JsonObject readTrades() {
         Path p = priceFile();
-        if (!Files.exists(p)) return null;
+        if (!Files.exists(p)) {
+            return null;
+        }
         try (Reader r = Files.newBufferedReader(p, StandardCharsets.UTF_8)) {
             JsonObject o = JsonParser.parseReader(r).getAsJsonObject();
             return o.has("trades") ? o.getAsJsonObject("trades") : null;
@@ -64,11 +66,14 @@ final class ShippingTooltips {
     }
 
     private static void onLoggingIn(ClientPlayerNetworkEvent.LoggingIn event) {
-        if (ClientPrices.hasPrices()) return;
+        if (ClientPrices.hasPrices()) {
+            return;
+        }
         try {
             JsonObject trades = readTrades();
             if (trades == null) {
-                MintMachineEconomy.LOG.warn(ShippingValues.LOG + "No price file at config/{}/shipping_prices.json; prices only show in singleplayer",
+                MintMachineEconomy.LOG.warn(ShippingValues.LOG
+                        + "No price file at config/{}/shipping_prices.json; prices only show in singleplayer",
                         EconomySettings.FOLDER);
                 return;
             }
@@ -93,7 +98,9 @@ final class ShippingTooltips {
 
     private static boolean isBinScreen(Screen screen) {
         for (Class<?> c = screen == null ? null : screen.getClass(); c != null; c = c.getSuperclass()) {
-            if (c.getName().equals(BIN_SCREEN)) return true;
+            if (c.getName().equals(BIN_SCREEN)) {
+                return true;
+            }
         }
         return false;
     }
@@ -105,7 +112,9 @@ final class ShippingTooltips {
         } catch (RuntimeException ignored) {
             // no single player list
         }
-        if (m == null) m = ModClient.getTradeManager();
+        if (m == null) {
+            m = ModClient.getTradeManager();
+        }
         return m.getTrades();
     }
 
@@ -116,18 +125,25 @@ final class ShippingTooltips {
     private static CaughtFishInfo fishInfo(ItemStack stack) {
         if (!fishLooked) {
             fishLooked = true;
-            fishInfo = BuiltInRegistries.DATA_COMPONENT_TYPE.get(ResourceLocation.parse("starcatcher:caught_fish_info"));
+            fishInfo = BuiltInRegistries.DATA_COMPONENT_TYPE.get(ResourceLocation.parse(
+                    "starcatcher:caught_fish_info"));
         }
-        if (fishInfo == null) return null;
+        if (fishInfo == null) {
+            return null;
+        }
         return stack.get(fishInfo) instanceof CaughtFishInfo info ? info : null;
     }
 
     // ------------------------------------------------------------------------------------------ tooltip
     private static void onTooltip(ItemTooltipEvent event) {
         Minecraft mc = Minecraft.getInstance();
-        if (!isBinScreen(mc.screen)) return;
+        if (!isBinScreen(mc.screen)) {
+            return;
+        }
         ItemStack stack = event.getItemStack();
-        if (stack.isEmpty()) return;
+        if (stack.isEmpty()) {
+            return;
+        }
         List<Component> lines = new ArrayList<>();
         try {
             lines(stack, mc.screen, lines);
@@ -159,7 +175,8 @@ final class ShippingTooltips {
         if (info != null && bonus > 1) {
             long prize = Math.round((double) coinValue * pay.getCount() / batch * bonus * stack.getCount());
             if (prize >= 1) {
-                out.add(Component.literal("Ships for " + spurs(prize) + (stack.getCount() > 1 ? " for the stack" : "")).withStyle(ChatFormatting.GOLD));
+                out.add(Component.literal("Ships for " + spurs(prize) + (stack.getCount() > 1 ? " for the stack" : ""))
+                        .withStyle(ChatFormatting.GOLD));
                 String why = info.golden() ? "Golden fish: x" + trim(bonus)
                         : "Top " + (int) Math.max(1, Math.ceil(info.percentile())) + "% by size: x" + trim(bonus);
                 out.add(Component.literal(why).withStyle(ChatFormatting.YELLOW));
@@ -195,8 +212,10 @@ final class ShippingTooltips {
             if (sets > 0) {
                 int left = count - sets * batch;
                 long paid = (long) sets * pay.getCount();
-                String worthText = paid * coinValue >= 64 && coinValue < 64 ? " (worth " + spurs(paid * coinValue) + ")" : "";
-                out.add(Component.literal("This stack: " + coins(coin, paid) + worthText + (left > 0 ? ", " + left + " left over" : ""))
+                String worthText = paid * coinValue >= 64 && coinValue < 64 ? " (worth " + spurs(paid * coinValue)
+                        + ")" : "";
+                out.add(Component.literal("This stack: " + coins(coin,
+                        paid) + worthText + (left > 0 ? ", " + left + " left over" : ""))
                         .withStyle(ChatFormatting.GRAY));
             } else {
                 out.add(Component.literal("Needs " + batch + " to sell").withStyle(ChatFormatting.GRAY));
@@ -206,7 +225,9 @@ final class ShippingTooltips {
 
     private static String coins(String id, long n) {
         Coins.Coin c = Coins.byId(id);
-        if (c == null) return n + " " + id;
+        if (c == null) {
+            return n + " " + id;
+        }
         return n + " " + (n == 1 ? c.singular() : c.plural());
     }
 
@@ -214,7 +235,9 @@ final class ShippingTooltips {
     private static String spurs(long total) {
         List<String> parts = new ArrayList<>();
         for (Coins.Coin c : Coins.LARGEST_FIRST) {
-            if (total <= 0) break;
+            if (total <= 0) {
+                break;
+            }
             long n = total / c.value();
             if (n > 0) {
                 parts.add(n + " " + (n == 1 ? c.singular() : c.plural()));
