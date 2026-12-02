@@ -28,7 +28,8 @@ final class ShippingBinBridge {
     /** The id a price's trade has: shipping_values:namespace/path. Other code relies on this form. */
     static ResourceLocation tradeId(String itemId) {
         int i = itemId.indexOf(':');
-        return ResourceLocation.fromNamespaceAndPath("shipping_values", itemId.substring(0, i) + "/" + itemId.substring(i + 1));
+        return ResourceLocation.fromNamespaceAndPath("shipping_values",
+                itemId.substring(0, i) + "/" + itemId.substring(i + 1));
     }
 
     record Result(int applied, boolean inputsUpdated) {}
@@ -46,7 +47,9 @@ final class ShippingBinBridge {
         Map<ResourceLocation, Trade> live = new LinkedHashMap<>();
         for (Map.Entry<String, JsonElement> e : trades.entrySet()) {
             ResourceLocation rl = ResourceLocation.tryParse(e.getKey());
-            if (rl == null || !BuiltInRegistries.ITEM.containsKey(rl)) continue; // item from a removed mod
+            if (rl == null || !BuiltInRegistries.ITEM.containsKey(rl)) {
+                continue; // item from a removed mod
+            }
             JsonArray t = e.getValue().getAsJsonArray();
             Item item = BuiltInRegistries.ITEM.get(rl);
             Item coin = BuiltInRegistries.ITEM.get(ResourceLocation.parse(t.get(1).getAsString()));
@@ -72,10 +75,13 @@ final class ShippingBinBridge {
             }
             Set<Ingredient> set = (Set<Ingredient>) allowedInputs.get(manager);
             set.clear();
-            for (Trade t : trades) set.add(t.input().ingredient());
+            for (Trade t : trades) {
+                set.add(t.input().ingredient());
+            }
             return true;
         } catch (ReflectiveOperationException | RuntimeException e) {
-            MintMachineEconomy.LOG.warn(ShippingValues.LOG + "Could not update the Shipping Bin's accepted items directly: {}", e.toString());
+            MintMachineEconomy.LOG.warn(ShippingValues.LOG
+                    + "Could not update the Shipping Bin's accepted items directly: {}", e.toString());
             return false;
         }
     }

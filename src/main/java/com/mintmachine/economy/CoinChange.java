@@ -1,6 +1,7 @@
 package com.mintmachine.economy;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -73,17 +74,27 @@ final class CoinChange {
         bus.addListener(CoinChange::onPlayerTick);
         bus.addListener(CoinChange::onLoggedOut);
         bus.addListener(EventPriority.HIGHEST, CoinChange::onRightClickBlock);
-        if (ModList.get().isLoaded("create")) bus.addListener(EventPriority.HIGHEST, CreateShops::onEntityInteractSpecific);
+        if (ModList.get().isLoaded("create")) {
+            bus.addListener(EventPriority.HIGHEST, CreateShops::onEntityInteractSpecific);
+        }
     }
 
     private static void log(String msg) {
-        if (EconomySettings.get().changeDebug) MintMachineEconomy.LOG.info(LOG + msg);
+        if (EconomySettings.get().changeDebug) {
+            MintMachineEconomy.LOG.info(LOG + msg);
+        }
     }
 
     /** Looks the coins up once; false if Numismatics' coins aren't there. */
     static boolean ready() {
-        if (items != null) return true;
-        for (String id : IDS) if (!BuiltInRegistries.ITEM.containsKey(ResourceLocation.parse(id))) return false;
+        if (items != null) {
+            return true;
+        }
+        for (String id : IDS) {
+            if (!BuiltInRegistries.ITEM.containsKey(ResourceLocation.parse(id))) {
+                return false;
+            }
+        }
         Item[] it = new Item[N];
         int[] mx = new int[N];
         for (int i = 0; i < N; i++) {
@@ -101,7 +112,9 @@ final class CoinChange {
 
     static long valueOf(int[] c) {
         long v = 0;
-        for (int i = 0; i < N; i++) v += (long) c[i] * VALUE[i];
+        for (int i = 0; i < N; i++) {
+            v += (long) c[i] * VALUE[i];
+        }
         return v;
     }
 
@@ -115,9 +128,15 @@ final class CoinChange {
 
     /** Coin index of a stack, or -1. */
     static int coinOf(ItemStack stack) {
-        if (stack == null || stack.isEmpty()) return -1;
+        if (stack == null || stack.isEmpty()) {
+            return -1;
+        }
         Item item = stack.getItem();
-        for (int i = 0; i < N; i++) if (items[i] == item) return i;
+        for (int i = 0; i < N; i++) {
+            if (items[i] == item) {
+                return i;
+            }
+        }
         return -1;
     }
 
@@ -128,8 +147,12 @@ final class CoinChange {
 
     static {
         int k = 0;
-        for (int s = 9; s < MAIN; s++) FILL_ORDER[k++] = s;
-        for (int s = 0; s < 9; s++) FILL_ORDER[k++] = s;
+        for (int s = 9; s < MAIN; s++) {
+            FILL_ORDER[k++] = s;
+        }
+        for (int s = 0; s < 9; s++) {
+            FILL_ORDER[k++] = s;
+        }
     }
 
     static int[] countCoins(Inventory inv) {
@@ -137,7 +160,9 @@ final class CoinChange {
         for (int s = 0; s < MAIN; s++) {
             ItemStack st = inv.getItem(s);
             int i = coinOf(st);
-            if (i >= 0) c[i] += st.getCount();
+            if (i >= 0) {
+                c[i] += st.getCount();
+            }
         }
         return c;
     }
@@ -147,8 +172,11 @@ final class CoinChange {
         int r = 0;
         for (int s = 0; s < MAIN; s++) {
             ItemStack st = inv.getItem(s);
-            if (st.isEmpty()) r += maxs[i];
-            else if (coinOf(st) == i) r += Math.max(0, maxs[i] - st.getCount());
+            if (st.isEmpty()) {
+                r += maxs[i];
+            } else if (coinOf(st) == i) {
+                r += Math.max(0, maxs[i] - st.getCount());
+            }
         }
         return r;
     }
@@ -183,7 +211,9 @@ final class CoinChange {
                 int k = Math.min(n - done, st.getCount());
                 st.shrink(k);
                 done += k;
-                if (st.isEmpty()) inv.setItem(s, ItemStack.EMPTY);
+                if (st.isEmpty()) {
+                    inv.setItem(s, ItemStack.EMPTY);
+                }
             }
         }
         return done;
@@ -199,9 +229,13 @@ final class CoinChange {
 
     /** Breaks one coin of type j into the next coin down (one coin exchange). False if there's no room. */
     static boolean breakOne(Inventory inv, int[] c, int j) {
-        if (j < 1 || c[j] < 1) return false;
+        if (j < 1 || c[j] < 1) {
+            return false;
+        }
         int ratio = VALUE[j] / VALUE[j - 1];
-        if (room(inv, j - 1) < ratio) return false;
+        if (room(inv, j - 1) < ratio) {
+            return false;
+        }
         remove(inv, j, 1);
         int left = add(inv, j - 1, ratio);
         if (left > 0) { // can't happen after the room check; put things back as they were
@@ -225,17 +259,23 @@ final class CoinChange {
     static Ensure ensure(Player player, int[] want) {
         Inventory inv = player.getInventory();
         int[] c = countCoins(inv);
-        boolean done = true, broke = false, noRoom = false;
+        boolean done = true;
+        boolean broke = false;
+        boolean noRoom = false;
         for (int i = 0; i < N && done; i++) {
             while (c[i] < want[i]) {
                 int j = i + 1;
-                while (j < N && c[j] == 0) j++;
+                while (j < N && c[j] == 0) {
+                    j++;
+                }
                 if (j >= N) {
                     done = false;
                     break;
                 }
                 boolean ok = true;
-                for (int k = j; k > i && ok; k--) ok = breakOne(inv, c, k);
+                for (int k = j; k > i && ok; k--) {
+                    ok = breakOne(inv, c, k);
+                }
                 if (!ok) {
                     done = false;
                     noRoom = true;
@@ -246,13 +286,19 @@ final class CoinChange {
         }
         if (!done && !noRoom && valueOf(c) >= valueOf(want)) {
             int[] t = canonical(valueOf(c) - valueOf(want));
-            for (int i = 0; i < N; i++) t[i] += want[i];
+            for (int i = 0; i < N; i++) {
+                t[i] += want[i];
+            }
             if (setTo(player, t, false)) {
                 done = true;
                 broke = true;
-            } else noRoom = true;
+            } else {
+                noRoom = true;
+            }
         }
-        if (broke) inv.setChanged();
+        if (broke) {
+            inv.setChanged();
+        }
         return new Ensure(done, broke, noRoom);
     }
 
@@ -276,16 +322,22 @@ final class CoinChange {
             int i = st.isEmpty() ? -1 : coinOf(st);
             slotCoin[s] = st.isEmpty() ? -1 : (i >= 0 ? i : -2);
             slotCount[s] = st.getCount();
-            if (i >= 0) c[i] += st.getCount();
+            if (i >= 0) {
+                c[i] += st.getCount();
+            }
         }
         for (int i = 0; i < N; i++) {
             int n = c[i] - t[i];
             for (int s = MAIN - 1; s >= 0 && n > 0; s--) {
-                if (slotCoin[s] != i) continue;
+                if (slotCoin[s] != i) {
+                    continue;
+                }
                 int k = Math.min(n, slotCount[s]);
                 slotCount[s] -= k;
                 n -= k;
-                if (slotCount[s] == 0) slotCoin[s] = -1;
+                if (slotCount[s] == 0) {
+                    slotCoin[s] = -1;
+                }
             }
         }
         for (int i = 0; i < N; i++) {
@@ -306,7 +358,9 @@ final class CoinChange {
                     n -= k;
                 }
             }
-            if (n > 0) return false;
+            if (n > 0) {
+                return false;
+            }
         }
         return true;
     }
@@ -319,13 +373,21 @@ final class CoinChange {
      */
     static boolean setTo(Player player, int[] t, boolean allowDrop) {
         Inventory inv = player.getInventory();
-        if (!allowDrop && !fits(inv, t)) return false;
+        if (!allowDrop && !fits(inv, t)) {
+            return false;
+        }
         int[] c = countCoins(inv);
-        for (int i = 0; i < N; i++) if (c[i] > t[i]) remove(inv, i, c[i] - t[i]);
+        for (int i = 0; i < N; i++) {
+            if (c[i] > t[i]) {
+                remove(inv, i, c[i] - t[i]);
+            }
+        }
         for (int i = 0; i < N; i++) {
             if (t[i] > c[i]) {
                 int left = add(inv, i, t[i] - c[i]);
-                if (left > 0) dropCoins(player, i, left);
+                if (left > 0) {
+                    dropCoins(player, i, left);
+                }
             }
         }
         inv.setChanged();
@@ -344,20 +406,28 @@ final class CoinChange {
     // ---------------------------------------------------------------- bank cards
 
     static boolean isAnyCard(ItemStack stack) {
-        if (stack == null || stack.isEmpty()) return false;
+        if (stack == null || stack.isEmpty()) {
+            return false;
+        }
         String id = Coins.idOf(stack.getItem());
         return id.startsWith("numismatics:") && id.endsWith("_card") && !id.endsWith("_id_card");
     }
 
     /** The bank account of a bound Bank Card in the offhand, if this player may use it. */
     private static BankAccount cardAccount(Player player) {
-        if (!EconomySettings.get().villagerCard) return null;
+        if (!EconomySettings.get().villagerCard) {
+            return null;
+        }
         try {
             ItemStack card = player.getOffhandItem();
-            if (card.isEmpty() || !(card.getItem() instanceof CardItem) || !CardItem.isBound(card)) return null;
+            if (card.isEmpty() || !(card.getItem() instanceof CardItem) || !CardItem.isBound(card)) {
+                return null;
+            }
             UUID id = CardItem.get(card);
             BankAccount account = id == null ? null : Numismatics.BANK.getAccount(id);
-            if (account == null || !account.isAuthorized(player)) return null;
+            if (account == null || !account.isAuthorized(player)) {
+                return null;
+            }
             return account;
         } catch (Exception | LinkageError e) {
             MintMachineEconomy.LOG.error(LOG + "Could not read the bank card: {}", e.toString());
@@ -366,14 +436,20 @@ final class CoinChange {
     }
 
     private static boolean withdraw(BankAccount account, long spurs) {
-        if (spurs <= 0 || account.getMaxWithdrawal() < spurs) return false;
-        if (!account.deduct((int) spurs, new ReasonHolder())) return false;
+        if (spurs <= 0 || account.getMaxWithdrawal() < spurs) {
+            return false;
+        }
+        if (!account.deduct((int) spurs, new ReasonHolder())) {
+            return false;
+        }
         account.markDirty();
         return true;
     }
 
     private static void deposit(BankAccount account, long spurs) {
-        if (spurs <= 0) return;
+        if (spurs <= 0) {
+            return;
+        }
         account.deposit((int) spurs);
         account.markDirty();
     }
@@ -402,7 +478,8 @@ final class CoinChange {
     private static Session startSession(ServerPlayer player, MerchantMenu menu) {
         Session s = new Session(menu.containerId, valueOf(countCoins(player.getInventory())), cardAccount(player));
         sessions.put(player.getUUID(), s);
-        log(player.getGameProfile().getName() + " opened a trade screen with " + fmt(s.start) + (s.account != null ? ", bank card in offhand" : ""));
+        log(player.getGameProfile().getName() + " opened a trade screen with " + fmt(s.start)
+                + (s.account != null ? ", bank card in offhand" : ""));
         return s;
     }
 
@@ -416,54 +493,75 @@ final class CoinChange {
         for (int k = 0; k < 2; k++) {
             ItemStack st = menu.getSlot(k).getItem();
             int ci = coinOf(st);
-            if (ci >= 0) inSlots[ci] += st.getCount();
+            if (ci >= 0) {
+                inSlots[ci] += st.getCount();
+            }
         }
-        long budget = valueOf(pocket) + valueOf(inSlots) + (s.account != null ? Math.max(0, s.account.getMaxWithdrawal()) : 0);
+        long bank = s.account != null ? Math.max(0, s.account.getMaxWithdrawal()) : 0;
+        long budget = valueOf(pocket) + valueOf(inSlots) + bank;
 
         // Each trade's price in coins (with the villager's discounts and demand)
         List<Need> trades = new ArrayList<>();
         MerchantOffers offers = menu.getOffers();
         for (MerchantOffer offer : offers) {
-            if (offer.isOutOfStock()) continue;
+            if (offer.isOutOfStock()) {
+                continue;
+            }
             int[] r = zero();
             boolean paid = false;
-            for (ItemStack cost : new ItemStack[]{offer.getCostA(), offer.getCostB()}) {
+            for (ItemStack cost : new ItemStack[] {offer.getCostA(), offer.getCostB()}) {
                 int cq = coinOf(cost);
                 if (cq >= 0) {
                     r[cq] += cost.getCount();
                     paid = true;
                 }
             }
-            if (paid) trades.add(new Need(r, valueOf(r)));
+            if (paid) {
+                trades.add(new Need(r, valueOf(r)));
+            }
         }
-        if (trades.isEmpty()) return;
+        if (trades.isEmpty()) {
+            return;
+        }
 
         // Change for as many trades as the budget covers, cheapest first
-        trades.sort((a, b) -> Long.compare(a.value, b.value));
+        trades.sort(Comparator.comparingLong(Need::value));
         int[] need = zero();
         for (Need t : trades) {
             int[] next = need.clone();
-            for (int i = 0; i < N; i++) next[i] = Math.max(next[i], t.r[i]);
-            if (valueOf(next) <= budget) need = next;
+            for (int i = 0; i < N; i++) {
+                next[i] = Math.max(next[i], t.r[i]);
+            }
+            if (valueOf(next) <= budget) {
+                need = next;
+            }
         }
         // Coins already in the trade slots count: clicking a trade puts them back in the inventory first
         int[] want = zero();
         boolean lacking = false;
         for (int i = 0; i < N; i++) {
             want[i] = Math.max(0, need[i] - inSlots[i]);
-            if (pocket[i] < want[i]) lacking = true;
+            if (pocket[i] < want[i]) {
+                lacking = true;
+            }
         }
-        if (!lacking) return;
+        if (!lacking) {
+            return;
+        }
 
         Ensure res = ensure(player, want);
         boolean noRoom = res.noRoom;
-        if (res.broke) s.broke = true;
+        if (res.broke) {
+            s.broke = true;
+        }
         if (!res.done && s.account != null) {
             // Still short: take the missing coins from the bank
             int[] c = countCoins(inv);
             for (int i = 0; i < N; i++) {
                 int missing = want[i] - c[i];
-                if (missing <= 0) continue;
+                if (missing <= 0) {
+                    continue;
+                }
                 if (room(inv, i) < missing) {
                     noRoom = true;
                     continue;
@@ -490,7 +588,9 @@ final class CoinChange {
     /** The trade screen closed: settle with the bank card, or tidy the change. */
     private static void finish(ServerPlayer player, Session s) {
         sessions.remove(player.getUUID());
-        if (!player.isAlive()) return; // the inventory dropped on death; nothing to settle
+        if (!player.isAlive()) {
+            return; // the inventory dropped on death; nothing to settle
+        }
         boolean tidy = EconomySettings.get().tidy;
         long now = valueOf(countCoins(player.getInventory()));
         if (s.account != null) {
@@ -505,8 +605,12 @@ final class CoinChange {
                 if (owed > 0 && withdraw(s.account, owed)) {
                     recompose(player, now + owed);
                     net -= owed;
-                } else if (tidy && s.broke) tidy(player);
-            } else if (tidy && s.broke) tidy(player);
+                } else if (tidy && s.broke) {
+                    tidy(player);
+                }
+            } else if (tidy && s.broke) {
+                tidy(player);
+            }
             if (net != 0) {
                 String balance = fmt(s.account.getMaxWithdrawal());
                 tell(player, net < 0 ? "Bank card: paid " + fmt(-net) + " (balance " + balance + ")"
@@ -515,7 +619,9 @@ final class CoinChange {
             log(player.getGameProfile().getName() + ": bank card visit, net " + fmt(net));
             return;
         }
-        if (tidy && s.broke) tidy(player);
+        if (tidy && s.broke) {
+            tidy(player);
+        }
     }
 
     // ---------------------------------------------------------------- shops: exact change right before paying
@@ -523,18 +629,28 @@ final class CoinChange {
     /** Breaks coins so the pocket holds price x times exactly (fewer times if that's all the player can afford). */
     static void payExact(ServerPlayer player, int[] price, int times) {
         long total = valueOf(price);
-        if (total <= 0) return;
+        if (total <= 0) {
+            return;
+        }
         long have = valueOf(countCoins(player.getInventory()));
         times = (int) Math.min(times, have / total);
-        if (times < 1) return;
+        if (times < 1) {
+            return;
+        }
         int[] want = new int[N];
-        for (int i = 0; i < N; i++) want[i] = price[i] * times;
+        for (int i = 0; i < N; i++) {
+            want[i] = price[i] * times;
+        }
         Ensure res = ensure(player, want);
         if (res.broke) {
             log(player.getGameProfile().getName() + ": made change for " + fmt(total) + " x" + times);
-            if (EconomySettings.get().tidy) pendingTidy.add(player.getUUID());
+            if (EconomySettings.get().tidy) {
+                pendingTidy.add(player.getUUID());
+            }
         }
-        if (res.noRoom) tell(player, "No room in your inventory for change");
+        if (res.noRoom) {
+            tell(player, "No room in your inventory for change");
+        }
     }
 
     @FunctionalInterface
@@ -546,8 +662,14 @@ final class CoinChange {
         int[] p = zero();
         for (Coin coin : Coin.values()) {
             int idx = -1;
-            for (int i = 0; i < N; i++) if (VALUE[i] == coin.value) idx = i;
-            if (idx >= 0) p[idx] += source.price(coin);
+            for (int i = 0; i < N; i++) {
+                if (VALUE[i] == coin.value) {
+                    idx = i;
+                }
+            }
+            if (idx >= 0) {
+                p[idx] += source.price(coin);
+            }
         }
         return p;
     }
@@ -555,25 +677,41 @@ final class CoinChange {
     // Numismatics Vendors (selling) and Brass Depositors: before the block takes payment
     private static void onRightClickBlock(PlayerInteractEvent.RightClickBlock event) {
         if (!EconomySettings.get().shops || !(event.getEntity() instanceof ServerPlayer player)
-                || event.getHand() != InteractionHand.MAIN_HAND || !ready()) return;
+                || event.getHand() != InteractionHand.MAIN_HAND || !ready()) {
+            return;
+        }
         try {
-            if (isAnyCard(player.getMainHandItem())) return; // the card pays
+            if (isAnyCard(player.getMainHandItem())) {
+                return; // the card pays
+            }
             BlockEntity be = event.getLevel().getBlockEntity(event.getPos());
-            if (be == null) return;
+            if (be == null) {
+                return;
+            }
             int times = 1;
             int[] price;
             if (be instanceof VendorBlockEntity vendor) {
-                if (vendor.getMode() != VendorBlockEntity.Mode.SELL) return;
+                if (vendor.getMode() != VendorBlockEntity.Mode.SELL) {
+                    return;
+                }
                 if (player.isShiftKeyDown()) {
-                    if (vendor.isTrustedInternal(player)) return; // the owner opening its settings
+                    if (vendor.isTrustedInternal(player)) {
+                        return; // the owner opening its settings
+                    }
                     ItemStack stack = vendor.getStackToSell();
-                    if (!stack.isEmpty()) times = Math.max(1, stack.getMaxStackSize() / Math.max(1, stack.getCount()));
+                    if (!stack.isEmpty()) {
+                        times = Math.max(1, stack.getMaxStackSize() / Math.max(1, stack.getCount()));
+                    }
                 }
                 price = priceOf(vendor::getPrice);
             } else if (be instanceof BrassDepositorBlockEntity depositor) {
-                if (player.isShiftKeyDown()) return;
+                if (player.isShiftKeyDown()) {
+                    return;
+                }
                 price = priceOf(depositor::getPrice);
-            } else return;
+            } else {
+                return;
+            }
             payExact(player, price, times);
         } catch (Exception | LinkageError e) {
             MintMachineEconomy.LOG.error(LOG + "Vendor change failed: {}", e.toString());
@@ -583,7 +721,9 @@ final class CoinChange {
     // ---------------------------------------------------------------- ticking
 
     private static void onPlayerTick(PlayerTickEvent.Post event) {
-        if (!(event.getEntity() instanceof ServerPlayer player) || !ready()) return;
+        if (!(event.getEntity() instanceof ServerPlayer player) || !ready()) {
+            return;
+        }
         try {
             UUID k = player.getUUID();
             Session s = sessions.get(k);
@@ -594,8 +734,12 @@ final class CoinChange {
             }
             if (trading) {
                 MerchantMenu menu = (MerchantMenu) player.containerMenu;
-                if (s == null) s = startSession(player, menu);
-                if (player.tickCount % 2 == 0) topUp(player, menu, s);
+                if (s == null) {
+                    s = startSession(player, menu);
+                }
+                if (player.tickCount % 2 == 0) {
+                    topUp(player, menu, s);
+                }
             } else if (pendingTidy.remove(k)) {
                 tidy(player);
             }
@@ -605,7 +749,9 @@ final class CoinChange {
     }
 
     private static void onLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
-        if (!(event.getEntity() instanceof ServerPlayer player) || !ready()) return;
+        if (!(event.getEntity() instanceof ServerPlayer player) || !ready()) {
+            return;
+        }
         try {
             UUID k = player.getUUID();
             Session s = sessions.get(k);
@@ -616,18 +762,25 @@ final class CoinChange {
                     for (int slot = 0; slot < 2; slot++) {
                         ItemStack st = menu.getSlot(slot).getItem();
                         int ci = coinOf(st);
-                        if (ci < 0) continue;
+                        if (ci < 0) {
+                            continue;
+                        }
                         int n = st.getCount();
                         menu.getSlot(slot).set(ItemStack.EMPTY);
                         int left = add(inv, ci, n);
-                        if (left > 0) dropCoins(player, ci, left);
+                        if (left > 0) {
+                            dropCoins(player, ci, left);
+                        }
                     }
                 }
                 finish(player, s);
             }
-            if (pendingTidy.remove(k)) tidy(player);
+            if (pendingTidy.remove(k)) {
+                tidy(player);
+            }
         } catch (Exception e) {
-            MintMachineEconomy.LOG.error(LOG + "Failed at logout for {}: {}", player.getGameProfile().getName(), e.toString());
+            MintMachineEconomy.LOG.error(LOG + "Failed at logout for {}: {}", player.getGameProfile().getName(),
+                    e.toString());
         }
     }
 }

@@ -47,19 +47,29 @@ final class VillagerCoins {
     }
 
     private static void log(String msg) {
-        if (EconomySettings.get().villagerDebug) MintMachineEconomy.LOG.info(LOG + msg);
+        if (EconomySettings.get().villagerDebug) {
+            MintMachineEconomy.LOG.info(LOG + msg);
+        }
     }
 
     // -------------------------------------------------------------------------------------------- pricing
 
-    /** How many emeralds a stack is worth (0 means it isn't currency). Coins in a trade not yet converted were put
-     * there by Villager Currency. */
+    /**
+     * How many emeralds a stack is worth (0 means it isn't currency). Coins in a trade not yet converted were put there
+     * by Villager Currency.
+     */
     static double emeraldsIn(Item item, int count, EconomySettings s) {
         String id = Coins.idOf(item);
-        if (id.equals("minecraft:emerald")) return count;
-        if (id.equals("minecraft:emerald_block")) return count * 9.0;
+        if (id.equals("minecraft:emerald")) {
+            return count;
+        }
+        if (id.equals("minecraft:emerald_block")) {
+            return count * 9.0;
+        }
         int coin = Coins.valueOf(id);
-        if (coin > 0) return count * (double) coin / s.villagerCurrencySpursPerEmerald;
+        if (coin > 0) {
+            return count * (double) coin / s.villagerCurrencySpursPerEmerald;
+        }
         return 0;
     }
 
@@ -77,12 +87,20 @@ final class VillagerCoins {
     private static Pick pick(double target, double maxValue, double base, double rounding) {
         Pick best = null;
         for (Coins.Coin coin : Coins.LARGEST_FIRST) {
-            if (coin.value() > maxValue) continue;
+            if (coin.value() > maxValue) {
+                continue;
+            }
             long n = Math.round(target / coin.value());
-            if (n < 1 || n > 64) continue;
+            if (n < 1 || n > 64) {
+                continue;
+            }
             double err = Math.abs(n * coin.value() - target) / base;
-            if (err <= rounding) return new Pick(coin, (int) n, err);
-            if (best == null || err < best.err) best = new Pick(coin, (int) n, err);
+            if (err <= rounding) {
+                return new Pick(coin, (int) n, err);
+            }
+            if (best == null || err < best.err) {
+                best = new Pick(coin, (int) n, err);
+            }
         }
         return best != null ? best : new Pick(Coins.LARGEST_FIRST.get(0), 64, 1);
     }
@@ -90,7 +108,9 @@ final class VillagerCoins {
     /** Coins for a price, using one trade slot or (if needed and available) two. */
     private static List<Pick> coinsFor(double spurs, int slots, double rounding) {
         Pick one = pick(spurs, 4096, spurs, rounding);
-        if (slots == 1 || one.err <= rounding) return List.of(one);
+        if (slots == 1 || one.err <= rounding) {
+            return List.of(one);
+        }
 
         Coins.Coin big = null;
         for (Coins.Coin c : Coins.LARGEST_FIRST) {
@@ -99,13 +119,19 @@ final class VillagerCoins {
                 break;
             }
         }
-        if (big == null) return List.of(one);
+        if (big == null) {
+            return List.of(one);
+        }
         int n = (int) Math.min(64, Math.floor(spurs / big.value()));
         double rest = spurs - n * big.value();
-        if (rest / spurs <= rounding) return List.of(new Pick(big, n, 0));
+        if (rest / spurs <= rounding) {
+            return List.of(new Pick(big, n, 0));
+        }
 
         Pick small = pick(rest, big.value() - 1, spurs, rounding);
-        if ((double) small.n * small.coin.value() >= big.value() && n < 64) return List.of(new Pick(big, n + 1, 0));
+        if ((double) small.n * small.coin.value() >= big.value() && n < 64) {
+            return List.of(new Pick(big, n + 1, 0));
+        }
         return List.of(new Pick(big, n, 0), small);
     }
 
@@ -137,8 +163,12 @@ final class VillagerCoins {
         double eA = emeraldsIn(a.item().value(), a.count(), s);
         double eB = b != null ? emeraldsIn(b.item().value(), b.count(), s) : 0;
         double eR = emeraldsIn(result.getItem(), result.getCount(), s);
-        if (eA == 0 && eB == 0 && eR == 0) return null;
-        if ((eA > 0 || eB > 0) && eR > 0) return null; // currency for currency, leave it alone
+        if (eA == 0 && eB == 0 && eR == 0) {
+            return null;
+        }
+        if ((eA > 0 || eB > 0) && eR > 0) {
+            return null; // currency for currency, leave it alone
+        }
 
         ItemCost newA = a;
         Optional<ItemCost> newB = bOpt;
@@ -176,7 +206,9 @@ final class VillagerCoins {
         double sA = spursIn(a.item().value(), a.count());
         double sB = b != null ? spursIn(b.item().value(), b.count()) : 0;
         double sR = spursIn(result.getItem(), result.getCount());
-        if (sA == 0 && sB == 0 && sR == 0) return null;
+        if (sA == 0 && sB == 0 && sR == 0) {
+            return null;
+        }
 
         ItemCost newA = a;
         Optional<ItemCost> newB = bOpt;
@@ -203,19 +235,26 @@ final class VillagerCoins {
         StringBuilder sb = new StringBuilder("{");
         boolean first = true;
         for (Map.Entry<String, Double> e : boosts.entrySet()) {
-            if (!first) sb.append(',');
+            if (!first) {
+                sb.append(',');
+            }
             first = false;
             sb.append('"').append(e.getKey().replace("\\", "\\\\").replace("\"", "\\\"")).append("\":");
             double v = e.getValue();
-            if (v == Math.rint(v) && Math.abs(v) < 1e15) sb.append((long) v);
-            else sb.append(v);
+            if (v == Math.rint(v) && Math.abs(v) < 1e15) {
+                sb.append((long) v);
+            } else {
+                sb.append(v);
+            }
         }
         return sb.append('}').toString();
     }
 
     private static Map<String, Double> parseBoosts(String text) {
         Map<String, Double> out = new HashMap<>();
-        if (text == null || text.isEmpty()) return out;
+        if (text == null || text.isEmpty()) {
+            return out;
+        }
         try {
             JsonElement json = JsonParser.parseString(text);
             if (json.isJsonObject()) {
@@ -248,11 +287,17 @@ final class VillagerCoins {
      * for which job) in the entity's data, so nothing is converted twice.
      */
     static boolean coinify(Entity entity, String source) {
-        if (!(entity instanceof Merchant merchant) || entity.level().isClientSide()) return false;
-        if (!Coins.present()) return false;
+        if (!(entity instanceof Merchant merchant) || entity.level().isClientSide()) {
+            return false;
+        }
+        if (!Coins.present()) {
+            return false;
+        }
         EconomySettings s = EconomySettings.get();
         MerchantOffers offers = merchant.getOffers();
-        if (offers == null || offers.isEmpty()) return false;
+        if (offers == null || offers.isEmpty()) {
+            return false;
+        }
 
         CompoundTag data = entity.getPersistentData();
         String job = entity instanceof VillagerDataHolder holder
@@ -276,12 +321,15 @@ final class VillagerCoins {
                         log("  re-priced " + before + "  =>  " + describe(repriced));
                     }
                 } catch (Exception e) {
-                    MintMachineEconomy.LOG.error(LOG + "Could not re-price trade {} of {}: {}", i, typeOf(entity), e.toString());
+                    MintMachineEconomy.LOG.error(LOG + "Could not re-price trade {} of {}: {}", i, typeOf(entity),
+                            e.toString());
                 }
             }
             done = old;
         }
-        if (done > offers.size()) done = 0;
+        if (done > offers.size()) {
+            done = 0;
+        }
 
         // Price boosts changed since this villager's trades were converted: rescale those trades
         String boostKey = boostKey(s.villagerBoosts);
@@ -292,9 +340,13 @@ final class VillagerCoins {
                 try {
                     MerchantOffer offer = offers.get(i);
                     String rid = Coins.idOf(offer.getResult().getItem());
-                    if (Coins.valueOf(rid) > 0) continue; // the villager is buying, not selling
+                    if (Coins.valueOf(rid) > 0) {
+                        continue; // the villager is buying, not selling
+                    }
                     double ratio = orOne(s.villagerBoosts.get(rid)) / orOne(oldBoosts.get(rid));
-                    if (Math.abs(ratio - 1) < 1e-9) continue;
+                    if (Math.abs(ratio - 1) < 1e-9) {
+                        continue;
+                    }
                     String before = describe(offer);
                     MerchantOffer rescaled = remapOffer(offer, spurs -> Math.max(1, Math.round(spurs * ratio)), s);
                     if (rescaled != null) {
@@ -303,7 +355,8 @@ final class VillagerCoins {
                         log("  boost x" + ratio + ": " + before + "  =>  " + describe(rescaled));
                     }
                 } catch (Exception e) {
-                    MintMachineEconomy.LOG.error(LOG + "Could not rescale trade {} of {}: {}", i, typeOf(entity), e.toString());
+                    MintMachineEconomy.LOG.error(LOG + "Could not rescale trade {} of {}: {}", i, typeOf(entity),
+                            e.toString());
                 }
             }
         }
@@ -320,7 +373,8 @@ final class VillagerCoins {
                     log("  " + before + "  (no currency, left as is)");
                 }
             } catch (Exception e) {
-                MintMachineEconomy.LOG.error(LOG + "Could not convert trade {} of {}: {}", i, typeOf(entity), e.toString());
+                MintMachineEconomy.LOG.error(LOG + "Could not convert trade {} of {}: {}", i, typeOf(entity),
+                        e.toString());
             }
         }
         log(typeOf(entity) + " (" + job + ", via " + source + "): " + offers.size() + " trades, "
@@ -336,14 +390,18 @@ final class VillagerCoins {
 
     // Villagers, wandering traders and other trading mobs: convert right before the trade screen opens
     private static void onEntityInteract(PlayerInteractEvent.EntityInteract event) {
-        if (event.getLevel().isClientSide()) return;
+        if (event.getLevel().isClientSide()) {
+            return;
+        }
         coinify(event.getTarget(), "right-click");
     }
 
     // Backup: when any trade screen opens, find the mob trading with this player. This still works if another mod
     // handles the right-click first. (The offers are sent to the player after this event.)
     private static void onContainerOpen(PlayerContainerEvent.Open event) {
-        if (!(event.getContainer() instanceof MerchantMenu) || !(event.getEntity() instanceof ServerPlayer player)) return;
+        if (!(event.getContainer() instanceof MerchantMenu) || !(event.getEntity() instanceof ServerPlayer player)) {
+            return;
+        }
         for (Entity e : player.level().getEntities(player, player.getBoundingBox().inflate(16))) {
             if (e instanceof Merchant m && player.equals(m.getTradingPlayer())) {
                 coinify(e, "trade screen");
@@ -354,9 +412,12 @@ final class VillagerCoins {
     }
 
     // Easy Villagers trader and auto trader blocks keep their villager inside the block
-    private static final Map<Class<?>, Optional<Method[]>> VILLAGER_BLOCKS = new ConcurrentHashMap<>();
+    /** A trader block's getVillagerEntity, and its saveVillagerEntity if it has one (else null). */
+    private record VillagerAccess(Method villager, Method save) {}
 
-    private static Optional<Method[]> villagerMethods(Class<?> type) {
+    private static final Map<Class<?>, Optional<VillagerAccess>> VILLAGER_BLOCKS = new ConcurrentHashMap<>();
+
+    private static Optional<VillagerAccess> villagerMethods(Class<?> type) {
         return VILLAGER_BLOCKS.computeIfAbsent(type, t -> {
             try {
                 Method get = t.getMethod("getVillagerEntity");
@@ -366,7 +427,7 @@ final class VillagerCoins {
                 } catch (NoSuchMethodException ignored) {
                     // optional
                 }
-                return Optional.of(new Method[]{get, save});
+                return Optional.of(new VillagerAccess(get, save));
             } catch (NoSuchMethodException | SecurityException e) {
                 return Optional.empty();
             }
@@ -374,19 +435,28 @@ final class VillagerCoins {
     }
 
     private static void onRightClickBlock(PlayerInteractEvent.RightClickBlock event) {
-        if (event.getLevel().isClientSide()) return;
+        if (event.getLevel().isClientSide()) {
+            return;
+        }
         BlockEntity be = event.getLevel().getBlockEntity(event.getPos());
-        if (be == null) return;
-        Optional<Method[]> methods = villagerMethods(be.getClass());
-        if (methods.isEmpty()) return;
+        if (be == null) {
+            return;
+        }
+        Optional<VillagerAccess> methods = villagerMethods(be.getClass());
+        if (methods.isEmpty()) {
+            return;
+        }
         try {
-            Object villager = methods.get()[0].invoke(be);
+            Object villager = methods.get().villager().invoke(be);
             if (villager instanceof Entity entity && coinify(entity, "trader block")) {
-                if (methods.get()[1] != null) methods.get()[1].invoke(be);
+                if (methods.get().save() != null) {
+                    methods.get().save().invoke(be);
+                }
                 be.setChanged();
             }
         } catch (ReflectiveOperationException | RuntimeException e) {
-            MintMachineEconomy.LOG.error(LOG + "Could not convert the trades of a villager block at {}: {}", event.getPos(), e.toString());
+            MintMachineEconomy.LOG.error(LOG + "Could not convert the trades of a villager block at {}: {}",
+                    event.getPos(), e.toString());
         }
     }
 }

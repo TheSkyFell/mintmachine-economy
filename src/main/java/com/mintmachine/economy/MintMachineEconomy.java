@@ -45,6 +45,8 @@ public final class MintMachineEconomy {
         VillagerCoins.register(game);
         CoinChange.register(game);
         TradeDrops.register(game);
-        if (ModList.get().isLoaded("starcatcher")) FishBonus.register(game);
+        if (ModList.get().isLoaded("starcatcher")) {
+            FishBonus.register(game);
+        }
     }
 }

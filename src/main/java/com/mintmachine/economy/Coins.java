@@ -30,19 +30,29 @@ public final class Coins {
 
     /** Spurs per coin for a coin id, or 0 if it isn't a coin. */
     public static int valueOf(String id) {
-        for (Coin c : LARGEST_FIRST) if (c.id.equals(id)) return c.value;
+        for (Coin c : LARGEST_FIRST) {
+            if (c.id.equals(id)) {
+                return c.value;
+            }
+        }
         return 0;
     }
 
     public static Coin byId(String id) {
-        for (Coin c : LARGEST_FIRST) if (c.id.equals(id)) return c;
+        for (Coin c : LARGEST_FIRST) {
+            if (c.id.equals(id)) {
+                return c;
+            }
+        }
         return null;
     }
 
     /** Whether every coin item is registered. */
     public static boolean present() {
         for (Coin c : LARGEST_FIRST) {
-            if (!BuiltInRegistries.ITEM.containsKey(ResourceLocation.parse(c.id))) return false;
+            if (!BuiltInRegistries.ITEM.containsKey(ResourceLocation.parse(c.id))) {
+                return false;
+            }
         }
         return true;
     }

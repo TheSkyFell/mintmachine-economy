@@ -7,9 +7,11 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
@@ -65,7 +67,10 @@ public final class EconomySettings {
     final int unstackableBonus;
     final int bossDropBonus;
     final Map<String, Double> priceMultipliers;
-    /** Villagers charge this many times more for these items; the Shipping Bin price isn't boosted, only its villager cap. */
+    /**
+     * Villagers charge this many times more for these items; the Shipping Bin price isn't boosted, only its villager
+     * cap.
+     */
     final Map<String, Double> villagerPriceMultipliers;
     /** What villagers charge extra for each item: price_multipliers times villager_price_multipliers. */
     final Map<String, Double> villagerBoosts;
@@ -98,7 +103,9 @@ public final class EconomySettings {
     final double biggestMultiplier;
 
     // ------------------------------------------------------------------------------------------ villager_trades
-    /** Items no villager or wandering trader offers: new offers are dropped, saved ones go when the villager is clicked. */
+    /**
+     * Items no villager or wandering trader offers: new offers are dropped, saved ones go when the villager is clicked.
+     */
     final List<String> droppedTradeResults;
 
     private EconomySettings(JsonObject json) {
@@ -121,15 +128,17 @@ public final class EconomySettings {
         villagerCap = num(s, "villager_cap");
         JsonArray tiers = s.getAsJsonArray("fallback_tiers");
         fallbackTiers = new double[tiers.size()];
-        for (int i = 0; i < tiers.size(); i++) fallbackTiers[i] = tiers.get(i).getAsDouble();
+        for (int i = 0; i < tiers.size(); i++) {
+            fallbackTiers[i] = tiers.get(i).getAsDouble();
+        }
         unstackableBonus = (int) num(s, "unstackable_bonus");
         bossDropBonus = (int) num(s, "boss_drop_bonus");
         priceMultipliers = numbers(s, "price_multipliers");
         villagerPriceMultipliers = numbers(s, "villager_price_multipliers");
-        Map<String, Double> boosts = new java.util.TreeMap<>();
+        Map<String, Double> boosts = new TreeMap<>();
         priceMultipliers.forEach((id, m) -> boosts.merge(id, m, (a, b) -> a * b));
         villagerPriceMultipliers.forEach((id, m) -> boosts.merge(id, m, (a, b) -> a * b));
-        villagerBoosts = java.util.Collections.unmodifiableMap(boosts);
+        villagerBoosts = Collections.unmodifiableMap(boosts);
         bosses = strings(s, "bosses");
         notBosses = strings(s, "not_bosses");
         bossMinHealth = num(s, "boss_min_health");
@@ -172,7 +181,9 @@ public final class EconomySettings {
                 JsonObject file = JsonParser.parseReader(reader).getAsJsonObject();
                 // Each key the file has replaces the default; missing keys keep their defaults
                 for (Map.Entry<String, JsonElement> sec : file.entrySet()) {
-                    if (!sec.getValue().isJsonObject() || !json.has(sec.getKey())) continue;
+                    if (!sec.getValue().isJsonObject() || !json.has(sec.getKey())) {
+                        continue;
+                    }
                     JsonObject target = json.getAsJsonObject(sec.getKey());
                     for (Map.Entry<String, JsonElement> e : sec.getValue().getAsJsonObject().entrySet()) {
                         target.add(e.getKey(), e.getValue());
@@ -180,7 +191,8 @@ public final class EconomySettings {
                 }
                 current = new EconomySettings(json);
             } catch (Exception e) {
-                MintMachineEconomy.LOG.error("[{}] Could not read config/{}/settings.json, keeping the previous settings: {}",
+                MintMachineEconomy.LOG.error(
+                        "[{}] Could not read config/{}/settings.json, keeping the previous settings: {}",
                         MintMachineEconomy.MOD_ID, FOLDER, e.toString());
             }
         } else {
@@ -191,7 +203,8 @@ public final class EconomySettings {
                     GSON.toJson(defaults(), writer);
                 }
             } catch (IOException e) {
-                MintMachineEconomy.LOG.warn("[{}] Could not write the default settings: {}", MintMachineEconomy.MOD_ID, e.toString());
+                MintMachineEconomy.LOG.warn("[{}] Could not write the default settings: {}", MintMachineEconomy.MOD_ID,
+                        e.toString());
             }
         }
     }
@@ -229,7 +242,9 @@ public final class EconomySettings {
     private static Map<String, Double> numbers(JsonObject o, String key) {
         Map<String, Double> out = new LinkedHashMap<>();
         for (Map.Entry<String, JsonElement> e : o.getAsJsonObject(key).entrySet()) {
-            if (e.getKey().startsWith("_")) continue;
+            if (e.getKey().startsWith("_")) {
+                continue;
+            }
             out.put(e.getKey(), e.getValue().getAsDouble());
         }
         return out;
@@ -237,13 +252,17 @@ public final class EconomySettings {
 
     private static JsonArray array(String... values) {
         JsonArray a = new JsonArray();
-        for (String v : values) a.add(v);
+        for (String v : values) {
+            a.add(v);
+        }
         return a;
     }
 
     private static JsonArray array(double... values) {
         JsonArray a = new JsonArray();
-        for (double v : values) a.add(v);
+        for (double v : values) {
+            a.add(v);
+        }
         return a;
     }
 
@@ -260,12 +279,15 @@ public final class EconomySettings {
         JsonObject json = new JsonObject();
 
         JsonObject v = new JsonObject();
-        v.addProperty("_about", "Every villager and wandering trader trades in Numismatics coins, priced across the whole coin "
-                + "ladder (spur 1, bevel 8, sprocket 16, cog 64, crown 512, sun 4096). Price in spurs = scale x (emeralds ^ curve): "
-                + "curve 1.5 makes 1 emerald = 1 spur, 10 = 32, 64 = 512 (1 crown); curve 2 makes 64 emeralds = 1 sun; curve 1 is flat. "
-                + "Villagers converted with old_curve/old_scale are re-priced to the current curve the next time someone opens their trades. "
-                + "rounding: how far a price may be rounded so it fits in a single stack of one coin (0.05 = 5%). "
-                + "villager_currency_spurs_per_emerald: Villager Currency's own rate, so trades it already changed can be read back.");
+        v.addProperty("_about",
+                "Every villager and wandering trader trades in Numismatics coins, priced across the whole coin ladder "
+                        + "(spur 1, bevel 8, sprocket 16, cog 64, crown 512, sun 4096). Price in spurs = scale x "
+                        + "(emeralds ^ curve): curve 1.5 makes 1 emerald = 1 spur, 10 = 32, 64 = 512 (1 crown); curve "
+                        + "2 makes 64 emeralds = 1 sun; curve 1 is flat. Villagers converted with old_curve/old_scale "
+                        + "are re-priced to the current curve the next time someone opens their trades. rounding: how "
+                        + "far a price may be rounded so it fits in a single stack of one coin (0.05 = 5%). "
+                        + "villager_currency_spurs_per_emerald: Villager Currency's own rate, so trades it already "
+                        + "changed can be read back.");
         v.addProperty("curve", 1.5);
         v.addProperty("scale", 1);
         v.addProperty("old_curve", 2);
@@ -276,19 +298,24 @@ public final class EconomySettings {
         json.add("villager_coins", v);
 
         JsonObject s = new JsonObject();
-        s.addProperty("_about", "Shipping Bin sell prices for every item, in spurs. Raw materials get a base value (base, materials); "
-                + "everything craftable is priced from its cheapest recipe plus step_markup and step_labor per step (food_markup and "
-                + "food_labor for recipes that combine two or more ingredients into food); storage blocks and their contents are always "
-                + "worth the same; anything else gets fallback_tiers by rarity (common, uncommon, rare, epic, then two higher tiers), "
-                + "+unstackable_bonus tiers if it doesn't stack and can't be crafted, +boss_drop_bonus tiers if a boss drops it. "
-                + "Rechiseled/Chipped variants (chisel_mods) sell for the same as their block. Nothing pays more than villager_cap of what "
-                + "a villager charges. Things that don't stack and are worth less than 1 spur minus rounding aren't bought, since one "
-                + "would pay a whole spur (they still count when pricing what's made from them). "
-                + "price_multipliers are hand-tuned boosts (villagers selling the item charge the same multiple more); a boosted item "
-                + "is never worth less than its cheapest crafting recipe. villager_price_multipliers only make villagers charge more "
-                + "(so the Shipping Bin, capped at villager_cap of a villager's price, can pay what the item is worth). "
-                + "Prices are worked out when a world loads and saved to config/mintmachine_economy/shipping_prices.json; they are worked "
-                + "out again when these settings, the mod list, the number of items or the recipe ids change, or with force_reprice.");
+        s.addProperty("_about",
+                "Shipping Bin sell prices for every item, in spurs. Raw materials get a base value (base, materials); "
+                        + "everything craftable is priced from its cheapest recipe plus step_markup and step_labor per "
+                        + "step (food_markup and food_labor for recipes that combine two or more ingredients into "
+                        + "food); storage blocks and their contents are always worth the same; anything else gets "
+                        + "fallback_tiers by rarity (common, uncommon, rare, epic, then two higher tiers), "
+                        + "+unstackable_bonus tiers if it doesn't stack and can't be crafted, +boss_drop_bonus tiers "
+                        + "if a boss drops it. Rechiseled/Chipped variants (chisel_mods) sell for the same as their "
+                        + "block. Nothing pays more than villager_cap of what a villager charges. Things that don't "
+                        + "stack and are worth less than 1 spur minus rounding aren't bought, since one would pay a "
+                        + "whole spur (they still count when pricing what's made from them). price_multipliers are "
+                        + "hand-tuned boosts (villagers selling the item charge the same multiple more); a boosted "
+                        + "item is never worth less than its cheapest crafting recipe. villager_price_multipliers only "
+                        + "make villagers charge more (so the Shipping Bin, capped at villager_cap of a villager's "
+                        + "price, can pay what the item is worth). Prices are worked out when a world loads and saved "
+                        + "to config/mintmachine_economy/shipping_prices.json; they are worked out again when these "
+                        + "settings, the mod list, the number of items or the recipe ids change, or with "
+                        + "force_reprice.");
         put(s, "step_markup", 0.10, "step_labor", 0.02, "food_markup", 1.0, "food_labor", 0.25, "rounding", 0.05,
                 "max_batch", 640, "villager_cap", 0.5);
         s.add("fallback_tiers", array(0.25, 4, 32, 256, 2048, 16384));
@@ -299,15 +326,18 @@ public final class EconomySettings {
         JsonObject villagerMult = new JsonObject();
         put(villagerMult, "minecraft:cake", 8);
         s.add("villager_price_multipliers", villagerMult);
-        s.add("bosses", array("minecraft:wither", "minecraft:ender_dragon", "minecraft:elder_guardian", "minecraft:warden"));
+        s.add("bosses", array("minecraft:wither", "minecraft:ender_dragon", "minecraft:elder_guardian",
+                "minecraft:warden"));
         s.add("not_bosses", new JsonArray());
         put(s, "boss_min_health", 150);
         s.add("chisel_mods", array("rechiseled", "chipped"));
         s.add("explain", array("minecraft:iron_ingot", "minecraft:iron_block", "minecraft:iron_nugget",
                 "minecraft:gold_block", "rechiseled:iron_block_bordered", "chipped:ancient_iron_block",
                 "botania:terrasteel_ingot", "botania:manasteel_block", "minecraft:bread", "farmersdelight:beef_stew"));
-        s.add("primary_types", array("minecraft:crafting", "minecraft:smelting", "minecraft:blasting", "minecraft:smoking",
-                "minecraft:campfire_cooking", "minecraft:stonecutting", "minecraft:smithing", "create:mechanical_crafting"));
+        s.add("primary_types", array("minecraft:crafting", "minecraft:smelting", "minecraft:blasting",
+                "minecraft:smoking",
+                "minecraft:campfire_cooking", "minecraft:stonecutting", "minecraft:smithing",
+                "create:mechanical_crafting"));
         put(s, "villager_samples", 4);
         s.add("skip_professions", array("minecraft:none", "minecraft:nitwit", "minecraft:cartographer"));
         JsonObject materials = new JsonObject();
@@ -345,12 +375,13 @@ public final class EconomySettings {
                 "create_enchantment_industry:super_experience_nugget",
                 "create_enchantment_industry:super_experience_block", "create_enchantment_industry:experience_cake",
                 "create_enchantment_industry:experience_cake_slice"));
-        // incomplete_ and unfinished_: Create sequenced-assembly items between steps, worth a fallback price but one step
-        // from cheap inputs
+        // incomplete_ and unfinished_: Create sequenced-assembly items between steps, worth a fallback price but one
+        // step from cheap inputs
         s.add("exclude_parts", array("spawn_egg", "command_block", "structure_block", "jigsaw", "spawner", "creative",
                 "incomplete_", "unfinished_", "cardboard_package"));
         s.add("default_trades", array("amethyst", "apple", "baked_potato", "beef", "beetroot", "beetroot_soup", "bread",
-                "cake", "carrot", "chicken", "chorus_fruit", "cocoa_beans", "cod", "cookie", "copper_block", "copper_ingot",
+                "cake", "carrot", "chicken", "chorus_fruit", "cocoa_beans", "cod", "cookie", "copper_block",
+                "copper_ingot",
                 "diamond", "diamond_block", "dried_kelp", "glow_berries", "gold_block", "gold_ingot", "golden_apple",
                 "golden_carrot", "hay_bale", "honey_bottle", "iron_block", "iron_ingot", "logs", "melon", "melon_slice",
                 "mushroom_stew", "mutton", "netherite_block", "netherite_ingot", "notch_apple", "planks", "porkchop",
@@ -360,9 +391,10 @@ public final class EconomySettings {
         json.add("shipping_values", s);
 
         JsonObject c = new JsonObject();
-        c.addProperty("_about", "Change for Numismatics coins. tidy: merge loose change back up the coin ladder afterwards. "
-                + "villager_card: a bound Bank Card in the offhand pays at villagers. shops: make exact change at Numismatics "
-                + "Vendors, Brass Depositors and Create shopkeepers.");
+        c.addProperty("_about",
+                "Change for Numismatics coins. tidy: merge loose change back up the coin ladder afterwards. "
+                        + "villager_card: a bound Bank Card in the offhand pays at villagers. shops: make exact change "
+                        + "at Numismatics Vendors, Brass Depositors and Create shopkeepers.");
         c.addProperty("tidy", true);
         c.addProperty("villager_card", true);
         c.addProperty("shops", true);
@@ -370,21 +402,27 @@ public final class EconomySettings {
         json.add("coin_change", c);
 
         JsonObject f = new JsonObject();
-        f.addProperty("_about", "Golden and big Starcatcher fish sell for more in the Shipping Bin: golden fish x golden_multiplier; "
-                + "a fish in the top 50% by size from x1 at the middle up to x biggest_multiplier for the very biggest.");
+        f.addProperty("_about",
+                "Golden and big Starcatcher fish sell for more in the Shipping Bin: golden fish x golden_multiplier; "
+                + "a fish in the top 50% by size from x1 at the middle up to x biggest_multiplier for the very "
+                + "biggest.");
         f.addProperty("golden_multiplier", 10);
         f.addProperty("biggest_multiplier", 2);
         json.add("fish_bonus", f);
 
         JsonObject t = new JsonObject();
-        t.addProperty("_about", "Items villagers and wandering traders never offer. Offers that give one of these are dropped when "
-                + "trades are built (on world start), and offers already saved on a villager are taken off when a player "
-                + "right-clicks it. The defaults take Crabber's Delight's Tackle Box and the gear that only works from it out "
-                + "of supply (Starcatcher's Tackle Box is the pack's), and [Let's Do] Camping's backpacks, which Camping's "
-                + "Wandering Traders sell (Sophisticated Backpacks are the pack's).");
-        t.add("dropped_results", array("crabbersdelight:tackle_box", "crabbersdelight:barbed_lure", "crabbersdelight:double_lure",
+        t.addProperty("_about",
+                "Items villagers and wandering traders never offer. Offers that give one of these are dropped when "
+                        + "trades are built (on world start), and offers already saved on a villager are taken off "
+                        + "when a player right-clicks it. The defaults take Crabber's Delight's Tackle Box and the "
+                        + "gear that only works from it out of supply (Starcatcher's Tackle Box is the pack's), and "
+                        + "[Let's Do] Camping's backpacks, which Camping's Wandering Traders sell (Sophisticated "
+                        + "Backpacks are the pack's).");
+        t.add("dropped_results", array("crabbersdelight:tackle_box", "crabbersdelight:barbed_lure",
+                "crabbersdelight:double_lure",
                 "crabbersdelight:magnetic_lure", "crabbersdelight:automatic_lure", "crabbersdelight:storm_lure",
-                "crabbersdelight:fishing_line", "crabbersdelight:worm", "crabbersdelight:worm_bin", "crabbersdelight:wormy_dirt",
+                "crabbersdelight:fishing_line", "crabbersdelight:worm", "crabbersdelight:worm_bin",
+                "crabbersdelight:wormy_dirt",
                 "camping:small_backpack", "camping:large_backpack", "camping:sheepbag", "camping:wanderer_backpack",
                 "camping:wanderer_bag", "camping:enderbag", "camping:enderpack", "camping:goodybag"));
         json.add("villager_trades", t);
@@ -414,11 +452,13 @@ public final class EconomySettings {
                 "botania:mana_diamond", 48, "botania:life_essence", 32, "botania:elementium_ingot", 16,
                 "botania:pixie_dust", 16, "botania:mana_pearl", 10, "botania:manasteel_ingot", 6,
                 "botania:mana_string", 1, "botania:mana_powder", 0.5,
-                "botania:rune_lust", 24, "botania:rune_gluttony", 24, "botania:rune_greed", 24, "botania:rune_sloth", 24,
+                "botania:rune_lust", 24, "botania:rune_gluttony", 24, "botania:rune_greed", 24,
+                "botania:rune_sloth", 24,
                 "botania:rune_wrath", 24, "botania:rune_envy", 24, "botania:rune_pride", 24, "botania:rune_mana", 16,
                 "botania:rune_spring", 8, "botania:rune_summer", 8, "botania:rune_autumn", 8, "botania:rune_winter", 8,
                 "botania:rune_water", 4, "botania:rune_fire", 4, "botania:rune_earth", 4, "botania:rune_air", 4,
-                "ars_nouveau:abjuration_essence", 8, "ars_nouveau:conjuration_essence", 8, "ars_nouveau:manipulation_essence", 8,
+                "ars_nouveau:abjuration_essence", 8, "ars_nouveau:conjuration_essence", 8,
+                "ars_nouveau:manipulation_essence", 8,
                 "ars_nouveau:air_essence", 8, "ars_nouveau:earth_essence", 8, "ars_nouveau:fire_essence", 8,
                 "ars_nouveau:water_essence", 8, "ars_nouveau:source_gem", 2,
                 // Mob drops
