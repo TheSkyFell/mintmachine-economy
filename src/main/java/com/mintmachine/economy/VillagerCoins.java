@@ -1,11 +1,9 @@
 package com.mintmachine.economy;
 
-import java.lang.reflect.Method;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.DoubleUnaryOperator;
 
 import com.google.gson.JsonElement;
@@ -412,28 +410,6 @@ final class VillagerCoins {
     }
 
     // Easy Villagers trader and auto trader blocks keep their villager inside the block
-    /** A trader block's getVillagerEntity, and its saveVillagerEntity if it has one (else null). */
-    private record VillagerAccess(Method villager, Method save) {}
-
-    private static final Map<Class<?>, Optional<VillagerAccess>> VILLAGER_BLOCKS = new ConcurrentHashMap<>();
-
-    private static Optional<VillagerAccess> villagerMethods(Class<?> type) {
-        return VILLAGER_BLOCKS.computeIfAbsent(type, t -> {
-            try {
-                Method get = t.getMethod("getVillagerEntity");
-                Method save = null;
-                try {
-                    save = t.getMethod("saveVillagerEntity");
-                } catch (NoSuchMethodException ignored) {
-                    // optional
-                }
-                return Optional.of(new VillagerAccess(get, save));
-            } catch (NoSuchMethodException | SecurityException e) {
-                return Optional.empty();
-            }
-        });
-    }
-
     private static void onRightClickBlock(PlayerInteractEvent.RightClickBlock event) {
         if (event.getLevel().isClientSide()) {
             return;
@@ -442,7 +418,7 @@ final class VillagerCoins {
         if (be == null) {
             return;
         }
-        Optional<VillagerAccess> methods = villagerMethods(be.getClass());
+        Optional<TraderBlocks.Access> methods = TraderBlocks.of(be.getClass());
         if (methods.isEmpty()) {
             return;
         }
