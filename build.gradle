@@ -35,6 +35,14 @@ neoForge {
 dependencies {
     // Stand-ins for the classes of other mods; the real mods provide them in game
     compileOnly project(':stubs')
+
+    testImplementation platform('org.junit:junit-bom:5.11.4')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.named('test', Test) {
+    useJUnitPlatform()
 }
 
 // Fills ${...} in src/main/templates (neoforge.mods.toml)
