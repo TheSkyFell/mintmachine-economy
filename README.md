@@ -8,6 +8,7 @@ A NeoForge 1.21.1 mod, made for the Create: Mint & Machine modpack. Mod ID: `min
 - A server sends its prices to each player who joins, so the bin's tooltips and accepted items match what the server pays.
 - Change is made for coins at villagers and shops, and a Bank Card in the offhand pays at villagers.
 - Golden and big Starcatcher fish sell for more.
+- The Shipping Bin's "can this be sold?" check is answered from a set of items. The bin itself tests every trade in turn, which is slow once every item has one.
 - Needs Numismatics and Shipping Bin. Create and Starcatcher are optional.
 
 **Settings:** `config/mintmachine_economy/settings.json`

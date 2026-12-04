@@ -163,6 +163,11 @@ final class ShippingPack implements PackResources {
             return;
         }
         String prefix = path.endsWith("/") ? path : path + "/";
+        // Every file here is under trades/, and each of the game's data loaders lists its own folder in every
+        // namespace: without this, each of those hundreds of listings went through all the trade files
+        if (!prefix.startsWith(TRADES)) {
+            return;
+        }
         for (Map.Entry<ResourceLocation, byte[]> e : files().entrySet()) {
             ResourceLocation rl = e.getKey();
             if (rl.getNamespace().equals(namespace) && rl.getPath().startsWith(prefix)) {
