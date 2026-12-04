@@ -90,6 +90,15 @@ final class ShippingValues {
         } catch (Exception | LinkageError e) {
             MintMachineEconomy.LOG.error(LOG + "Could not work out Shipping Bin prices", e);
         }
+        try {
+            if (!((Object) ShippingBin.getTradeManager() instanceof IndexedInputs)) {
+                MintMachineEconomy.LOG.warn(LOG + "The Shipping Bin's item check could not be sped up (a Shipping "
+                        + "Bin update?). It tests every trade for each slot an item is offered to, so filling a bin "
+                        + "costs more server time.");
+            }
+        } catch (RuntimeException | LinkageError e) {
+            // no trade list to look at: nothing to report
+        }
     }
 
     private static void log(String msg) {

@@ -7,7 +7,8 @@ import net.minecraft.world.item.ItemStack;
 
 /**
  * Stub of Shipping Bin 1 (1.21.1). The real class extends SimpleJsonResourceReloadListener and has a package-private
- * {@code Set<Ingredient> allowedInputs}, reached by reflection.
+ * {@code Set<Ingredient> allowedInputs}, reached by reflection and by TradeManagerMixin. Its {@code isInput} tests
+ * every ingredient in that set.
  */
 public abstract class TradeManager {
     private TradeManager() {}

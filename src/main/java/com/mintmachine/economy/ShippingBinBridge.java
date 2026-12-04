@@ -78,6 +78,10 @@ final class ShippingBinBridge {
             for (Trade t : trades) {
                 set.add(t.input().ingredient());
             }
+            // The list can hold as many ingredients as before, so the set made from it is told to read it again
+            if ((Object) manager instanceof IndexedInputs indexed) {
+                indexed.mintmachine_economy$forgetInputs();
+            }
             return true;
         } catch (ReflectiveOperationException | RuntimeException e) {
             MintMachineEconomy.LOG.warn(ShippingValues.LOG
