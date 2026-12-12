@@ -34,6 +34,8 @@ public final class PriceSync {
 
     private static List<PricesPayload> parts;
     private static int batch;
+    /** The prices last set on this server, for the market. */
+    private static volatile JsonObject latest;
 
     static void register(IEventBus modBus, IEventBus game) {
         modBus.addListener(PriceSync::onRegisterPayloads);
@@ -48,6 +50,7 @@ public final class PriceSync {
 
     /** The prices the Shipping Bin now uses: item id -> [count, coin, coinCount, value, source]. */
     static void setPrices(MinecraftServer server, JsonObject trades) {
+        latest = trades;
         parts = split(trades);
         int sent = 0;
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
@@ -77,6 +80,12 @@ public final class PriceSync {
 
     private static void onServerStopped(ServerStoppedEvent event) {
         parts = null;
+        latest = null;
+    }
+
+    /** The Shipping Bin prices this server set (item id -> [count, coin, coinCount, value, source]), or null. */
+    static JsonObject latestTrades() {
+        return latest;
     }
 
     private static boolean send(ServerPlayer player) {

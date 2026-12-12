@@ -17,6 +17,7 @@ The Create: Mint & Machine economy, built on Create: Numismatics coins.
 - A server sends its Shipping Bin prices to each player who joins, so tooltips and the bin match what the server pays.
 - Change for coins at villagers, Numismatics Vendors, Brass Depositors and Create shopkeepers, and bank cards at villagers.
 - Golden and big Starcatcher fish sell for more.
+- A market for single player: a Market Stall and four new villagers sell each track's materials for coins (off on dedicated servers unless the settings say otherwise).
 Settings are in config/mintmachine_economy/settings.json.
 '''
 

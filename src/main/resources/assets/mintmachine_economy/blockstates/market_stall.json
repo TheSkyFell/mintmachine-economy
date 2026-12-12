@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "mintmachine_economy:block/market_stall"
+    },
+    "facing=east": {
+      "model": "mintmachine_economy:block/market_stall",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "mintmachine_economy:block/market_stall",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "mintmachine_economy:block/market_stall",
+      "y": 270
+    }
+  }
+}

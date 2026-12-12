@@ -1,0 +1,9 @@
+{
+  "parent": "minecraft:block/orientable_with_bottom",
+  "textures": {
+    "top": "mintmachine_economy:block/engineer_bench_top",
+    "bottom": "mintmachine_economy:block/engineer_bench_bottom",
+    "side": "mintmachine_economy:block/engineer_bench_side",
+    "front": "mintmachine_economy:block/engineer_bench_front"
+  }
+}

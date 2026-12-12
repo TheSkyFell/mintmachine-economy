@@ -8,6 +8,11 @@ A NeoForge 1.21.1 mod, made for the Create: Mint & Machine modpack. Mod ID: `min
 - A server sends its prices to each player who joins, so the bin's tooltips and accepted items match what the server pays.
 - Change is made for coins at villagers and shops, and a Bank Card in the offhand pays at villagers.
 - Golden and big Starcatcher fish sell for more.
+- **A market for single player.** A Market Stall sells the materials of each track (Create, Applied Energistics, farming and each magic school) for coins, with change, and a bound Bank Card in the offhand pays what the coins don't cover. Four new villagers (Engineer, Technician, Grocer, Arcanist), whose job sites are the Engineer's Bench, Technician's Desk, Grocer's Crate and Arcanist's Table, sell the same goods.
+  - Prices are the Shipping Bin value (or a recipe's cost, if that's more) times the `markup` (2 by default), so buying something and selling it back never makes money.
+  - Only materials are sold: items used to make something else that stack and aren't machines or containers, worth up to `max_price`. AE2 processors and their circuits and presses never are. An item shows up once the player has had one.
+  - It's on in single player and LAN worlds and off on a dedicated server (`market.enabled`). Where it's off, the stall, the job sites and their recipes do nothing.
+  - The stock and prices are written to `config/mintmachine_economy/market_stock.txt` each time a world with the market on starts.
 - The Shipping Bin's "can this be sold?" check is answered from a set of items. The bin itself tests every trade in turn, which is slow once every item has one.
 - Needs Numismatics and Shipping Bin. Create and Starcatcher are optional.
 

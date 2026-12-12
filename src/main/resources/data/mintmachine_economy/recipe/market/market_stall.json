@@ -1,0 +1,32 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "mintmachine_economy:market_enabled"
+    }
+  ],
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "WWW",
+    "PCP",
+    "P$P"
+  ],
+  "key": {
+    "W": {
+      "tag": "minecraft:wool"
+    },
+    "P": {
+      "tag": "minecraft:planks"
+    },
+    "C": {
+      "tag": "c:chests"
+    },
+    "$": {
+      "item": "numismatics:cog"
+    }
+  },
+  "result": {
+    "id": "mintmachine_economy:market_stall",
+    "count": 1
+  }
+}

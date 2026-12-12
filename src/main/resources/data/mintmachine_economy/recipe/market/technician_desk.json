@@ -1,0 +1,36 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "mintmachine_economy:market_enabled"
+    },
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "ae2"
+    }
+  ],
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "FFF",
+    "QTQ",
+    "I I"
+  ],
+  "key": {
+    "F": {
+      "item": "ae2:fluix_crystal"
+    },
+    "Q": {
+      "item": "ae2:certus_quartz_crystal"
+    },
+    "T": {
+      "item": "minecraft:crafting_table"
+    },
+    "I": {
+      "tag": "c:ingots/iron"
+    }
+  },
+  "result": {
+    "id": "mintmachine_economy:technician_desk",
+    "count": 1
+  }
+}

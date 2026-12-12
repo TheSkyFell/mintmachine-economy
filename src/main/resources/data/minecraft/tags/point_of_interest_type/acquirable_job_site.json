@@ -1,0 +1,8 @@
+{
+  "values": [
+    "mintmachine_economy:engineer",
+    "mintmachine_economy:technician",
+    "mintmachine_economy:grocer",
+    "mintmachine_economy:arcanist"
+  ]
+}

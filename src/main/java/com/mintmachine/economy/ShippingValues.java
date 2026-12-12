@@ -99,6 +99,8 @@ final class ShippingValues {
         } catch (RuntimeException | LinkageError e) {
             // no trade list to look at: nothing to report
         }
+        // The market's prices come from these, so its stock is worked out right after
+        Market.rebuild(event.getServer());
     }
 
     private static void log(String msg) {
@@ -1118,8 +1120,9 @@ final class ShippingValues {
             ServerLevel level = server.overworld();
             int[] counts = new int[2]; // traders, offers
             for (ResourceLocation pkey : BuiltInRegistries.VILLAGER_PROFESSION.keySet()) {
-                if (s.skipProfessions.contains(pkey.toString())) {
-                    continue;
+                if (s.skipProfessions.contains(pkey.toString())
+                        || pkey.getNamespace().equals(MintMachineEconomy.MOD_ID)) {
+                    continue; // the market's villagers charge market prices, worked out from these
                 }
                 VillagerProfession profession = BuiltInRegistries.VILLAGER_PROFESSION.get(pkey);
                 for (int lvl = 1; lvl <= 5; lvl++) {

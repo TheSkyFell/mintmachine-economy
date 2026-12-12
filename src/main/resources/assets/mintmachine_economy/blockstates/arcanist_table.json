@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "mintmachine_economy:block/arcanist_table"
+    },
+    "facing=east": {
+      "model": "mintmachine_economy:block/arcanist_table",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "mintmachine_economy:block/arcanist_table",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "mintmachine_economy:block/arcanist_table",
+      "y": 270
+    }
+  }
+}
