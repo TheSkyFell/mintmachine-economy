@@ -1,0 +1,9 @@
+{
+  "parent": "minecraft:block/orientable_with_bottom",
+  "textures": {
+    "top": "mintmachine_economy:block/grocer_crate_top",
+    "bottom": "mintmachine_economy:block/grocer_crate_bottom",
+    "side": "mintmachine_economy:block/grocer_crate_side",
+    "front": "mintmachine_economy:block/grocer_crate_front"
+  }
+}

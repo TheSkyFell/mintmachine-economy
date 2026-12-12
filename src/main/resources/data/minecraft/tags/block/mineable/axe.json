@@ -1,0 +1,9 @@
+{
+  "values": [
+    "mintmachine_economy:market_stall",
+    "mintmachine_economy:engineer_bench",
+    "mintmachine_economy:technician_desk",
+    "mintmachine_economy:grocer_crate",
+    "mintmachine_economy:arcanist_table"
+  ]
+}

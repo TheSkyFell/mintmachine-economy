@@ -301,6 +301,9 @@ final class VillagerCoins {
         String job = entity instanceof VillagerDataHolder holder
                 ? String.valueOf(BuiltInRegistries.VILLAGER_PROFESSION.getKey(holder.getVillagerData().getProfession()))
                 : "trader";
+        if (job.startsWith(MintMachineEconomy.MOD_ID + ":")) {
+            return false; // the market's villagers already trade in coins at market prices
+        }
         int done = data.getString("coin_trades_v3_job").equals(job) ? data.getInt("coin_trades_v3_done") : 0;
         int changed = 0;
 

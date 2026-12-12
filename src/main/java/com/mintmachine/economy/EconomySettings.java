@@ -29,6 +29,16 @@ import net.neoforged.neoforge.event.server.ServerAboutToStartEvent;
  * from the file keeps its default.
  */
 public final class EconomySettings {
+    static final List<String> DEFAULT_NOT_BASE = List.of("#mysticalagriculture:seeds");
+    static final List<String> DEFAULT_LAST_RESORT = List.of("#mysticalagriculture:essences");
+    static final List<String> DEFAULT_SKIP_TYPES = List.of("botanypots:", "justenoughbreeding:", "jeed:",
+            "almostunified:", "mysticalagriculture:reprocessor", "mysticalagriculture:soulium_spawner",
+            "ars_nouveau:enchantment", "ars_nouveau:scry_ritual", "ars_nouveau:caster_tome", "ars_nouveau:glyph",
+            "ars_nouveau:dye", "ae2:entropy", "ae2:matter_cannon", "ae2:storage_cell_disassembly",
+            "createaddition:liquid_burning", "framedblocks:frame", "sauce:armor_upgrade", "tempad:upgrade");
+    static final Map<String, Double> DEFAULT_FLUID_BASE = Map.of("minecraft:water", 0.0, "minecraft:lava", 0.0001,
+            "minecraft:milk", 0.0001);
+
     static final String FOLDER = MintMachineEconomy.MOD_ID;
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
 
@@ -80,6 +90,16 @@ public final class EconomySettings {
     final List<String> chiselMods;
     final List<String> explain;
     final List<String> primaryTypes;
+    /** Items and #tags that never get a base value, even if a later base entry matches them (priced from recipes). */
+    final List<String> notBase;
+    /** #tags whose items make a recipe a last resort: it prices only what nothing else can (Mystical Agriculture). */
+    final List<String> lastResortTags;
+    /** Recipe types that never set a price (growing, breeding, effects, disassembly). Ending in ":" skips a mod. */
+    final List<String> skipRecipeTypes;
+    final double manaValue;
+    final double aspectValue;
+    /** Spurs per mB for fluids nothing makes from items. */
+    final Map<String, Double> fluidBase;
     final int villagerSamples;
     final List<String> skipProfessions;
     final Map<String, Double> materials;
@@ -107,6 +127,23 @@ public final class EconomySettings {
      * Items no villager or wandering trader offers: new offers are dropped, saved ones go when the villager is clicked.
      */
     final List<String> droppedTradeResults;
+
+    // ------------------------------------------------------------------------------------------ market
+    /** "singleplayer" (single player and LAN worlds), "always" or "never". */
+    final String marketEnabled;
+    /** Market price = what the Shipping Bin values the item at, times this (never less than 1). */
+    final double marketMarkup;
+    /** Items worth more than this many spurs each aren't sold at the market. */
+    final double marketMaxPrice;
+    /** Only items the player has had are sold. */
+    final boolean marketDiscovery;
+    /** The Engineer, Technician, Grocer and Arcanist villagers sell market goods. */
+    final boolean marketVillagers;
+    final List<String> marketExcludeIds;
+    final List<String> marketExcludeParts;
+    final List<MarketVendor> marketVendors;
+    /** Items whose market price and stocking are explained in the log. */
+    final List<String> marketExplain;
 
     private EconomySettings(JsonObject json) {
         JsonObject v = section(json, "villager_coins");
@@ -153,6 +190,12 @@ public final class EconomySettings {
         excludeParts = strings(s, "exclude_parts");
         defaultTrades = strings(s, "default_trades");
         forceReprice = bool(s, "force_reprice");
+        notBase = s.has("not_base") ? strings(s, "not_base") : DEFAULT_NOT_BASE;
+        lastResortTags = s.has("last_resort_tags") ? strings(s, "last_resort_tags") : DEFAULT_LAST_RESORT;
+        skipRecipeTypes = s.has("skip_recipe_types") ? strings(s, "skip_recipe_types") : DEFAULT_SKIP_TYPES;
+        manaValue = s.has("mana_value") ? num(s, "mana_value") : 0.0002;
+        aspectValue = s.has("aspect_value") ? num(s, "aspect_value") : 0.05;
+        fluidBase = s.has("fluid_base") ? numbers(s, "fluid_base") : DEFAULT_FLUID_BASE;
         JsonObject forPrint = s.deepCopy();
         forPrint.remove("explain");
         forPrint.remove("force_reprice");
@@ -170,6 +213,25 @@ public final class EconomySettings {
         biggestMultiplier = num(f, "biggest_multiplier");
         JsonObject t = section(json, "villager_trades");
         droppedTradeResults = strings(t, "dropped_results");
+
+        JsonObject m = section(json, "market");
+        marketEnabled = m.get("enabled").getAsString().trim().toLowerCase(java.util.Locale.ROOT);
+        marketMarkup = Math.max(1, num(m, "markup"));
+        marketMaxPrice = num(m, "max_price");
+        marketDiscovery = bool(m, "discovery");
+        marketVillagers = bool(m, "villagers");
+        marketExcludeIds = strings(m, "exclude_ids");
+        marketExcludeParts = strings(m, "exclude_parts");
+        List<MarketVendor> vendors = new ArrayList<>();
+        for (JsonElement e : m.getAsJsonArray("vendors")) {
+            JsonObject o = e.getAsJsonObject();
+            vendors.add(new MarketVendor(o.get("id").getAsString(), o.get("name").getAsString(),
+                    o.get("icon").getAsString(), o.has("villager") ? o.get("villager").getAsString() : "",
+                    strings(o, "mods"), o.has("exclude_mods") ? strings(o, "exclude_mods") : List.of(),
+                    o.has("vanilla_tags") ? strings(o, "vanilla_tags") : List.of()));
+        }
+        marketVendors = List.copyOf(vendors);
+        marketExplain = m.has("explain") ? strings(m, "explain") : List.of();
     }
 
     /** Reads the file (writing the defaults first if there is none). Keeps the previous settings if it can't. */
@@ -190,6 +252,7 @@ public final class EconomySettings {
                     }
                 }
                 current = new EconomySettings(json);
+                addMissingSections(path, file);
             } catch (Exception e) {
                 MintMachineEconomy.LOG.error(
                         "[{}] Could not read config/{}/settings.json, keeping the previous settings: {}",
@@ -206,6 +269,32 @@ public final class EconomySettings {
                 MintMachineEconomy.LOG.warn("[{}] Could not write the default settings: {}", MintMachineEconomy.MOD_ID,
                         e.toString());
             }
+        }
+    }
+
+    /**
+     * A section added in a newer version (market, say) is written into an existing file with its defaults, so it can
+     * be found and edited. Sections already in the file are left as they are.
+     */
+    private static void addMissingSections(Path path, JsonObject file) {
+        JsonObject defaults = defaults();
+        boolean added = false;
+        for (Map.Entry<String, JsonElement> sec : defaults.entrySet()) {
+            if (!file.has(sec.getKey())) {
+                file.add(sec.getKey(), sec.getValue());
+                added = true;
+            }
+        }
+        if (!added) {
+            return;
+        }
+        try (Writer writer = Files.newBufferedWriter(path, StandardCharsets.UTF_8)) {
+            GSON.toJson(file, writer);
+            MintMachineEconomy.LOG.info("[{}] Added the new settings sections to config/{}/settings.json",
+                    MintMachineEconomy.MOD_ID, FOLDER);
+        } catch (IOException e) {
+            MintMachineEconomy.LOG.warn("[{}] Could not add the new settings sections: {}", MintMachineEconomy.MOD_ID,
+                    e.toString());
         }
     }
 
@@ -338,6 +427,13 @@ public final class EconomySettings {
                 "minecraft:smoking",
                 "minecraft:campfire_cooking", "minecraft:stonecutting", "minecraft:smithing",
                 "create:mechanical_crafting"));
+        s.add("not_base", array(DEFAULT_NOT_BASE.toArray(new String[0])));
+        s.add("last_resort_tags", array(DEFAULT_LAST_RESORT.toArray(new String[0])));
+        s.add("skip_recipe_types", array(DEFAULT_SKIP_TYPES.toArray(new String[0])));
+        put(s, "mana_value", 0.0002, "aspect_value", 0.05);
+        JsonObject fluidBase = new JsonObject();
+        put(fluidBase, "minecraft:water", 0, "minecraft:lava", 0.0001, "minecraft:milk", 0.0001);
+        s.add("fluid_base", fluidBase);
         put(s, "villager_samples", 4);
         s.add("skip_professions", array("minecraft:none", "minecraft:nitwit", "minecraft:cartographer"));
         JsonObject materials = new JsonObject();
@@ -426,7 +522,90 @@ public final class EconomySettings {
                 "camping:small_backpack", "camping:large_backpack", "camping:sheepbag", "camping:wanderer_backpack",
                 "camping:wanderer_bag", "camping:enderbag", "camping:enderpack", "camping:goodybag"));
         json.add("villager_trades", t);
+        json.add("market", defaultMarket());
         return json;
+    }
+
+    private static JsonObject vendor(String id, String name, String icon, String villager, JsonArray mods,
+            JsonArray excludeMods, JsonArray vanillaTags) {
+        JsonObject o = new JsonObject();
+        o.addProperty("id", id);
+        o.addProperty("name", name);
+        o.addProperty("icon", icon);
+        o.addProperty("villager", villager);
+        o.add("mods", mods);
+        o.add("exclude_mods", excludeMods);
+        o.add("vanilla_tags", vanillaTags);
+        return o;
+    }
+
+    private static JsonObject defaultMarket() {
+        JsonObject m = new JsonObject();
+        m.addProperty("_about",
+                "A market for single player: a Market Stall (and the Engineer, Technician, Grocer and Arcanist "
+                        + "villagers) sell each track's materials for Numismatics coins. enabled: \"singleplayer\" "
+                        + "(single player and LAN worlds, off on a dedicated server), \"always\" or \"never\"; on a "
+                        + "server this is read from the server's own config folder, and when it's off the stall, the "
+                        + "job site blocks and their recipes do nothing. Prices: what the Shipping Bin values an item "
+                        + "at (or what one of its recipes costs, if that's more) times markup, rounded up to whole "
+                        + "spurs; cheap things come in lots. markup is never below 1, so nothing bought here sells "
+                        + "for more. What's sold: items of each vendor's mods (and the vanilla items in its "
+                        + "vanilla_tags) that are used to make something else, stack, aren't a block with a block "
+                        + "entity (machines, containers), are worth at most max_price spurs each and aren't caught "
+                        + "by exclude_ids or exclude_parts. discovery: only items the player has had (picked up, "
+                        + "crafted or held). explain: items whose price and stocking are written to the log. A bound "
+                        + "Bank Card in the offhand pays for what the coins in the "
+                        + "inventory don't cover.");
+        m.addProperty("enabled", "singleplayer");
+        m.addProperty("markup", 2.0);
+        m.addProperty("max_price", 256);
+        m.addProperty("discovery", true);
+        m.addProperty("villagers", true);
+        m.add("explain", array("create:brass_ingot", "create:golden_sheet", "minecraft:wheat"));
+        m.add("exclude_ids", array("minecraft:nether_star", "minecraft:dragon_egg", "minecraft:elytra",
+                "botania:gaia_ingot", "forbidden_arcanus:dark_nether_star", "thaumaturge:primordial_pearl",
+                "ae2:singularity", "ae2:quantum_entangled_singularity"));
+        // Processors and the printed circuits and presses that make them are AE2's progression, so they're never sold
+        m.add("exclude_parts", array("processor", "printed_", "_press", "spawn_egg", "creative", "incomplete_",
+                "unfinished_", "cardboard_package", "_upgrade", "_augment", "_template"));
+        JsonArray vendors = new JsonArray();
+        vendors.add(vendor("create", "Create", "create:brass_ingot", "engineer",
+                array("create", "create_*", "createaddition", "createmetallurgy", "createnuclear",
+                        "createdieselgenerators", "createpropulsion", "createsifter", "createprism", "tfmg",
+                        "northstar", "bits_n_bobs", "powergrid", "gnkinetics", "aeronautics", "aeroworks", "simulated",
+                        "mechanicals", "deployer", "sliceanddice"),
+                array("create_chipped", "create_connected_encased", "create_vibrant_vaults", "createaddonorganizer"),
+                array("c:ingots", "c:nuggets", "c:raw_materials", "c:dusts", "c:gems", "c:storage_blocks",
+                        "minecraft:coals")));
+        vendors.add(vendor("ae2", "Applied Energistics", "ae2:fluix_crystal", "technician",
+                array("ae2", "ae2*", "applied*", "arseng", "megacells", "extendedae"),
+                array("rechiseledae"),
+                array("c:gems/quartz", "c:dusts/redstone", "c:dusts/glowstone", "c:ender_pearls")));
+        vendors.add(vendor("farming", "Farming", "farmersdelight:cabbage", "grocer",
+                array("farmersdelight", "*delight", "farm_and_charm", "meadow", "vinery", "bakery", "brewery",
+                        "candlelight", "herbalbrews", "hearthandharvest", "cornexpansion", "brewinandchewin",
+                        "beachparty", "wildernature"),
+                array("storagedelight"),
+                array("c:crops", "c:seeds", "c:foods/raw_meat", "c:foods/raw_fish", "c:foods/fruit",
+                        "c:foods/vegetable", "c:foods/berry", "c:mushrooms", "c:eggs", "minecraft:saplings")));
+        vendors.add(vendor("ars_nouveau", "Ars Nouveau", "ars_nouveau:source_gem", "arcanist",
+                array("ars_nouveau", "ars_elemental", "ars_technica", "ars_creo", "starbunclemania"), new JsonArray(),
+                new JsonArray()));
+        vendors.add(vendor("botania", "Botania", "botania:manasteel_ingot", "arcanist", array("botania"),
+                new JsonArray(), new JsonArray()));
+        vendors.add(vendor("forbidden_arcanus", "Forbidden and Arcanus", "forbidden_arcanus:arcane_crystal",
+                "arcanist", array("forbidden_arcanus"), new JsonArray(), new JsonArray()));
+        vendors.add(vendor("mysticalagriculture", "Mystical Agriculture", "mysticalagriculture:inferium_essence",
+                "arcanist", array("mysticalagriculture", "mysticalcustomization", "mysticalagradditions"),
+                new JsonArray(), new JsonArray()));
+        vendors.add(vendor("astralsorcery", "Astral Sorcery", "astralsorcery:aquamarine", "arcanist",
+                array("astralsorcery"), new JsonArray(), new JsonArray()));
+        vendors.add(vendor("enchanted", "Enchanted", "enchanted:whiff_of_magic", "arcanist", array("enchanted"),
+                new JsonArray(), new JsonArray()));
+        vendors.add(vendor("thaumaturge", "Thaumaturge", "thaumaturge:quicksilver", "arcanist",
+                array("thaumaturge", "thaumaturgeadditions"), new JsonArray(), new JsonArray()));
+        m.add("vendors", vendors);
+        return m;
     }
 
     private static JsonObject defaultBase() {

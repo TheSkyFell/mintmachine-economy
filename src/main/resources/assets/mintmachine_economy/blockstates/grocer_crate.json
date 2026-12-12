@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "mintmachine_economy:block/grocer_crate"
+    },
+    "facing=east": {
+      "model": "mintmachine_economy:block/grocer_crate",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "mintmachine_economy:block/grocer_crate",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "mintmachine_economy:block/grocer_crate",
+      "y": 270
+    }
+  }
+}

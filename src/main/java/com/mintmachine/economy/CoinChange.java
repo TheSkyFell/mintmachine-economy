@@ -418,6 +418,11 @@ final class CoinChange {
         if (!EconomySettings.get().villagerCard) {
             return null;
         }
+        return offhandCard(player);
+    }
+
+    /** The bank account of a bound Bank Card in the offhand, if this player may use it (whatever villager_card says). */
+    static BankAccount offhandCard(Player player) {
         try {
             ItemStack card = player.getOffhandItem();
             if (card.isEmpty() || !(card.getItem() instanceof CardItem) || !CardItem.isBound(card)) {
@@ -435,7 +440,7 @@ final class CoinChange {
         }
     }
 
-    private static boolean withdraw(BankAccount account, long spurs) {
+    static boolean withdraw(BankAccount account, long spurs) {
         if (spurs <= 0 || account.getMaxWithdrawal() < spurs) {
             return false;
         }

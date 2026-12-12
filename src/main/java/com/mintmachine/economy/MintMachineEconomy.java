@@ -20,6 +20,8 @@ import net.neoforged.neoforge.common.NeoForge;
  * <li>{@link FishBonus}: golden and big Starcatcher fish sell for more.</li>
  * <li>{@link ShippingTooltips}: Shipping Bin prices in item tooltips while a bin is open.</li>
  * <li>{@link TradeDrops}: items no villager offers (villager_trades in settings.json).</li>
+ * <li>{@link Market}: a market for single player, at the Market Stall and four new villagers (market in
+ * settings.json; off on dedicated servers unless set otherwise).</li>
  * <li>Coin exchange recipes (data in this jar): 8 Spurs = 1 Bevel, 2 Bevels = 1 Sprocket, 4 Sprockets = 1 Cog,
  * 8 Cogs = 1 Crown, 8 Crowns = 1 Sun, both ways.</li>
  * </ul>
@@ -33,6 +35,8 @@ public final class MintMachineEconomy {
     public MintMachineEconomy(IEventBus modBus) {
         EconomySettings.reload();
         modBus.addListener(ShippingPack::onAddPackFinders);
+        MarketContent.register(modBus);
+        MarketPayloads.register(modBus);
 
         IEventBus game = NeoForge.EVENT_BUS;
         game.addListener(EconomySettings::onServerAboutToStart);
@@ -41,10 +45,14 @@ public final class MintMachineEconomy {
         if (FMLEnvironment.dist.isClient()) {
             ClientPrices.register(game);
             ShippingTooltips.register(game);
+            MarketScreen.register(modBus);
         }
         VillagerCoins.register(game);
         CoinChange.register(game);
         TradeDrops.register(game);
+        MarketDiscovery.register(game);
+        MarketVillagers.register(game);
+        game.addListener((net.neoforged.neoforge.event.server.ServerStoppedEvent e) -> Market.clear());
         if (ModList.get().isLoaded("starcatcher")) {
             FishBonus.register(game);
         }
