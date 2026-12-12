@@ -4,6 +4,11 @@ A NeoForge 1.21.1 mod, made for the Create: Mint & Machine modpack. Mod ID: `min
 
 - Villagers and wandering traders trade in Create: Numismatics coins.
 - Every item gets a Shipping Bin sell price, saved to `config/mintmachine_economy/shipping_prices.json`. The same mods and settings give the same prices in single player and on a server.
+  - Metals and gems have set prices (`materials`). Everything else is priced from its cheapest recipe, machines included (Create's mixing, pressing, sequenced assembly and the like, Botania, Thaumaturge, Metallurgy casting), so nothing can be made for less than it sells for.
+  - Fluids are priced per mB from the recipes that make them; mana and Thaumaturge aspects count as a small cost.
+  - Something that turns in one step into a metal or gem with a set price (crushed ore, molten metal) is worth at least that.
+  - Items nothing can make get a guess from their rarity, raised to what they turn into; an item that shares a material tag with a priced one (Almost Unified's hidden duplicates) takes its price instead.
+  - Recipes using Mystical Agriculture essence only price what nothing else can (`last_resort_tags`).
 - Things that don't stack and are worth less than 1 spur aren't bought, since the bin's smallest payout is a whole spur. Water, powder snow, lava and milk are priced at about the bucket or bottle they're in. Free-to-make items (Create packages, shopping lists, written schematics, half-made sequenced-assembly parts) and experience aren't sold.
 - A server sends its prices to each player who joins, so the bin's tooltips and accepted items match what the server pays.
 - Change is made for coins at villagers and shops, and a Bank Card in the offhand pays at villagers.

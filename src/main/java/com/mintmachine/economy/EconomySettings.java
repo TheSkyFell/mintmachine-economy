@@ -29,6 +29,16 @@ import net.neoforged.neoforge.event.server.ServerAboutToStartEvent;
  * from the file keeps its default.
  */
 public final class EconomySettings {
+    static final List<String> DEFAULT_NOT_BASE = List.of("#mysticalagriculture:seeds");
+    static final List<String> DEFAULT_LAST_RESORT = List.of("#mysticalagriculture:essences");
+    static final List<String> DEFAULT_SKIP_TYPES = List.of("botanypots:", "justenoughbreeding:", "jeed:",
+            "almostunified:", "mysticalagriculture:reprocessor", "mysticalagriculture:soulium_spawner",
+            "ars_nouveau:enchantment", "ars_nouveau:scry_ritual", "ars_nouveau:caster_tome", "ars_nouveau:glyph",
+            "ars_nouveau:dye", "ae2:entropy", "ae2:matter_cannon", "ae2:storage_cell_disassembly",
+            "createaddition:liquid_burning", "framedblocks:frame", "sauce:armor_upgrade", "tempad:upgrade");
+    static final Map<String, Double> DEFAULT_FLUID_BASE = Map.of("minecraft:water", 0.0, "minecraft:lava", 0.0001,
+            "minecraft:milk", 0.0001);
+
     static final String FOLDER = MintMachineEconomy.MOD_ID;
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
 
@@ -80,6 +90,16 @@ public final class EconomySettings {
     final List<String> chiselMods;
     final List<String> explain;
     final List<String> primaryTypes;
+    /** Items and #tags that never get a base value, even if a later base entry matches them (priced from recipes). */
+    final List<String> notBase;
+    /** #tags whose items make a recipe a last resort: it prices only what nothing else can (Mystical Agriculture). */
+    final List<String> lastResortTags;
+    /** Recipe types that never set a price (growing, breeding, effects, disassembly). Ending in ":" skips a mod. */
+    final List<String> skipRecipeTypes;
+    final double manaValue;
+    final double aspectValue;
+    /** Spurs per mB for fluids nothing makes from items. */
+    final Map<String, Double> fluidBase;
     final int villagerSamples;
     final List<String> skipProfessions;
     final Map<String, Double> materials;
@@ -170,6 +190,12 @@ public final class EconomySettings {
         excludeParts = strings(s, "exclude_parts");
         defaultTrades = strings(s, "default_trades");
         forceReprice = bool(s, "force_reprice");
+        notBase = s.has("not_base") ? strings(s, "not_base") : DEFAULT_NOT_BASE;
+        lastResortTags = s.has("last_resort_tags") ? strings(s, "last_resort_tags") : DEFAULT_LAST_RESORT;
+        skipRecipeTypes = s.has("skip_recipe_types") ? strings(s, "skip_recipe_types") : DEFAULT_SKIP_TYPES;
+        manaValue = s.has("mana_value") ? num(s, "mana_value") : 0.0002;
+        aspectValue = s.has("aspect_value") ? num(s, "aspect_value") : 0.05;
+        fluidBase = s.has("fluid_base") ? numbers(s, "fluid_base") : DEFAULT_FLUID_BASE;
         JsonObject forPrint = s.deepCopy();
         forPrint.remove("explain");
         forPrint.remove("force_reprice");
@@ -401,6 +427,13 @@ public final class EconomySettings {
                 "minecraft:smoking",
                 "minecraft:campfire_cooking", "minecraft:stonecutting", "minecraft:smithing",
                 "create:mechanical_crafting"));
+        s.add("not_base", array(DEFAULT_NOT_BASE.toArray(new String[0])));
+        s.add("last_resort_tags", array(DEFAULT_LAST_RESORT.toArray(new String[0])));
+        s.add("skip_recipe_types", array(DEFAULT_SKIP_TYPES.toArray(new String[0])));
+        put(s, "mana_value", 0.0002, "aspect_value", 0.05);
+        JsonObject fluidBase = new JsonObject();
+        put(fluidBase, "minecraft:water", 0, "minecraft:lava", 0.0001, "minecraft:milk", 0.0001);
+        s.add("fluid_base", fluidBase);
         put(s, "villager_samples", 4);
         s.add("skip_professions", array("minecraft:none", "minecraft:nitwit", "minecraft:cartographer"));
         JsonObject materials = new JsonObject();

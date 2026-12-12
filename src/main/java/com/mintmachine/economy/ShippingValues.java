@@ -61,11 +61,17 @@ import tfar.shippingbin.ShippingBin;
 /**
  * Gives every item a Numismatics sell price in the Shipping Bin (port of shipping_values.js).
  * <ol>
- * <li>Raw materials get a base value by rarity (the base and materials settings).</li>
- * <li>Everything craftable is priced from its cheapest recipe: the ingredients' value plus a markup for every crafting
- * or processing step. Storage blocks and their contents are always worth exactly the same, and pay out the same.</li>
- * <li>Anything still unpriced gets a fallback from its in-game rarity, moved up a tier if it doesn't stack and can't
- * be crafted, and two tiers if a boss drops it.</li>
+ * <li>Metals and gems get set values (the materials setting); specific items and tags get a base value that is a
+ * ceiling (the base setting): a cheaper real recipe undercuts it.</li>
+ * <li>Everything else is priced from its cheapest recipe, machines included: the ingredients' value plus a markup for
+ * every step. Recipes are read whole ({@link RecipeJson}): fluids (valued per mB), chances, several outputs, sequenced
+ * assembly, molds and held tools that aren't used up, mana and aspects. Storage blocks and their contents are always
+ * worth exactly the same, and pay out the same.</li>
+ * <li>Something that turns in one step into a set-price metal or gem is worth at least that (crushed ore, molten
+ * metal), so it never sells for a fraction of what it makes.</li>
+ * <li>Anything still unpriced gets a guess from its in-game rarity (moved up for unstackable items and boss drops),
+ * only at the head of each blocked chain, raised to what it turns into; an item sharing a material tag with a priced
+ * one takes that price instead. Mystical Agriculture essence recipes only price what nothing else can.</li>
  * <li>Rechiseled and Chipped variants sell for the same as the block they're chiseled from.</li>
  * <li>Nothing pays more than half of what a villager charges for it.</li>
  * <li>Things that don't stack and are worth less than 1 spur (minus the rounding margin) aren't bought: one of them
@@ -81,7 +87,7 @@ import tfar.shippingbin.ShippingBin;
 final class ShippingValues {
     static final String LOG = "[shipping_values] ";
     /** Bump when the calculation changes, so saved prices are worked out again. */
-    private static final String VERSION = "java-4";
+    private static final String VERSION = "java-5";
     private static final List<String> RARITIES = List.of("COMMON", "UNCOMMON", "RARE", "EPIC");
 
     static void onServerStarted(ServerStartedEvent event) {
@@ -121,6 +127,19 @@ final class ShippingValues {
     private final Set<String> fixed = new HashSet<>();
     private final Map<String, String> source = new HashMap<>();
     private final Map<String, Integer> maxStackCache = new HashMap<>();
+    private final Set<String> fluidIds = new HashSet<>();
+    /** What an item leaves behind when used in a recipe (a water bucket leaves a bucket). */
+    private final Map<String, String> remainder = new HashMap<>();
+    private final Set<String> containers = new HashSet<>();
+    /** Base values from the "base" setting (not metals and gems): a cheaper recipe may undercut them. */
+    private final Set<String> lowerable = new HashSet<>();
+    private final Set<String> notBase = new HashSet<>();
+    private final Map<String, List<Rec>> onlyOf = new HashMap<>();
+    /** Least an item (or "root:" + a storage group's root, per unit of the root) is worth: what it turns into. */
+    private final Map<String, Double> floor = new HashMap<>();
+    private final Map<String, String> floorVia = new HashMap<>();
+    /** Items sharing a material tag (c:ingots/brass ...): interchangeable in recipes, so worth the same. */
+    private final Map<String, Set<String>> siblings = new HashMap<>();
 
     private final List<Rec> recipes = new ArrayList<>();
     private final Map<String, List<Integer>> usedBy = new HashMap<>();
@@ -139,17 +158,27 @@ final class ShippingValues {
     /** Boosted items that were priced from their recipe instead (worth more than their boosted base value). */
     private final Set<String> noBoost = new HashSet<>();
 
-    /** A recipe as the calculation sees it: each ingredient is the list of items that can fill it. */
+    /**
+     * A recipe as the calculation sees it: each ingredient is the list of items that can fill it. out is an item id,
+     * or "fluid:" + a fluid id (valued per mB). count is how many it makes on average (chances included).
+     */
     private static final class Rec {
         final String id;
         final String type;
         final boolean primary;
         final String out;
-        final int count;
+        final double count;
         final List<List<String>> ings;
         boolean cooking;
+        List<RecipeJson.FluidNeed> fluids = List.of();
+        /** Containers it gives back besides its output (a bowl or bucket), with counts. */
+        Map<String, Double> byproducts = Map.of();
+        /** Mana and aspects, in spurs. */
+        double extra;
+        /** Uses Mystical Agriculture essence: prices only what nothing else can. */
+        boolean lastResort;
 
-        Rec(String id, String type, boolean primary, String out, int count, List<List<String>> ings) {
+        Rec(String id, String type, boolean primary, String out, double count, List<List<String>> ings) {
             this.id = id;
             this.type = type;
             this.primary = primary;
@@ -376,12 +405,46 @@ final class ShippingValues {
             }
         }
 
-        // ----- Base values (fixed: recipes never change them) -----
+        // ----- Fluids, and what items leave behind in recipes -----
+        for (ResourceLocation key : BuiltInRegistries.FLUID.keySet()) {
+            fluidIds.add(key.toString());
+        }
+        for (String id : allIds) {
+            attempt("remainder", () -> {
+                Item it = item(id);
+                ItemStack st = new ItemStack(it);
+                if (it.hasCraftingRemainingItem(st)) {
+                    ItemStack rem = it.getCraftingRemainingItem(st);
+                    if (!rem.isEmpty() && rem.getItem() != it) {
+                        remainder.put(id, idOf(rem.getItem()));
+                        containers.add(idOf(rem.getItem()));
+                    }
+                }
+                return null;
+            });
+        }
+        containers.addAll(List.of("minecraft:bucket", "minecraft:bowl", "minecraft:glass_bottle"));
+
+        // ----- Base values -----
+        // Metals and gems (materials) are fixed. Specific items and #tags (base) are a ceiling: a cheaper real recipe
+        // undercuts them, or the item could be made and sold at a profit.
+        for (String nb : s.notBase) {
+            notBase.addAll(nb.startsWith("#") ? tagItems(nb.substring(1)) : List.of(nb));
+        }
         for (Map.Entry<String, Double> b : s.base) {
+            int before = fixed.size();
+            Set<String> was = new HashSet<>(fixed);
             if (b.getKey().startsWith("#")) {
                 setTag(b.getKey().substring(1), b.getValue());
             } else {
                 setBase(b.getKey(), b.getValue());
+            }
+            if (fixed.size() != before) {
+                for (String id : fixed) {
+                    if (!was.contains(id)) {
+                        lowerable.add(id);
+                    }
+                }
             }
         }
         s.materials.forEach((m, v) -> {
@@ -398,20 +461,41 @@ final class ShippingValues {
         setTag("c:gems", 6);
         setTag("c:ores", 3);
         int baseCount = fixed.size();
+        s.fluidBase.forEach((f, v) -> {
+            value.put("fluid:" + f, v);
+            fixed.add("fluid:" + f);
+            source.put("fluid:" + f, "base fluid");
+        });
 
         // ----- Recipes -----
         readRecipes(holders);
         log("Read " + recipes.size() + " of " + holders.size() + " recipes");
         for (int n = 0; n < recipes.size(); n++) {
-            for (List<String> items : recipes.get(n).ings) {
+            Rec r = recipes.get(n);
+            for (List<String> items : r.ings) {
                 for (String id : items) {
                     usedBy.computeIfAbsent(id, k -> new ArrayList<>()).add(n);
+                }
+            }
+            for (RecipeJson.FluidNeed f : r.fluids) {
+                for (String id : f.ids()) {
+                    usedBy.computeIfAbsent("fluid:" + id, k -> new ArrayList<>()).add(n);
                 }
             }
         }
         for (Rec r : recipes) {
             if (r.type.equals("minecraft:crafting")) {
                 craftable.add(r.out);
+            }
+            // Recipes made of one item only (n of it): what that item turns into bounds its guess from below
+            if (!r.ings.isEmpty() && r.fluids.isEmpty() && !r.lastResort) {
+                Set<String> common = new HashSet<>(r.ings.get(0));
+                for (List<String> l : r.ings) {
+                    common.retainAll(l);
+                }
+                for (String id : common) {
+                    onlyOf.computeIfAbsent(id, k -> new ArrayList<>()).add(r);
+                }
             }
         }
 
@@ -420,6 +504,9 @@ final class ShippingValues {
         Map<String, Boolean> edible = new HashMap<>();
         int cookingCount = 0;
         for (Rec r : recipes) {
+            if (r.out.startsWith("fluid:")) {
+                continue;
+            }
             boolean food = edible.computeIfAbsent(r.out, id -> foodTagged.contains(id) || Boolean.TRUE.equals(
                     attempt("food check", () -> item(id).components().has(DataComponents.FOOD))));
             r.cooking = r.ings.size() >= 2 && food;
@@ -430,42 +517,52 @@ final class ShippingValues {
 
         int pairCount = buildStorageGroups();
         boostedRecipeFloors();
+        Set<String> anchored = new HashSet<>(fixed);
+        anchored.removeAll(lowerable);
+        int floorCount = buildFloors(anchored);
+        fixed.removeAll(lowerable);
+        BuiltInRegistries.ITEM.getTags().forEach(pair -> {
+            ResourceLocation t = pair.getFirst().location();
+            HolderSet.Named<Item> set = pair.getSecond();
+            if (!t.getNamespace().equals("c") || !t.getPath().contains("/") || set.size() < 2 || set.size() > 12) {
+                return;
+            }
+            List<String> ms = new ArrayList<>();
+            for (int i = 0; i < set.size(); i++) {
+                ms.add(idOf(set.get(i).value()));
+            }
+            for (String a : ms) {
+                for (String b : ms) {
+                    if (!a.equals(b)) {
+                        siblings.computeIfAbsent(a, k -> new TreeSet<>()).add(b);
+                    }
+                }
+            }
+        });
 
         // ----- Price items from their cheapest recipe -----
-        Predicate<Rec> allRecipes = r -> true;
-        Predicate<Rec> primaryRecipes = r -> r.primary;
-        // Pass 1: normal crafting, smelting, stonecutting and smithing, from base materials
-        propagate(primaryRecipes, id -> true);
-        int primaryCount = value.size() - baseCount;
-        // Pass 2: other machine recipes, but only for items normal crafting can't make
-        Set<String> pricedA = snapshot();
-        propagate(allRecipes, id -> !pricedA.contains(id));
-        int machineCount = value.size() - baseCount - primaryCount;
-        Set<String> priced = snapshot();
+        // Every real recipe counts, machines included: if a machine makes something for less than crafting does, the
+        // crafting price would let it be made and sold at a profit. Recipes using Mystical Agriculture essence only
+        // price what nothing else can, so farming doesn't redefine what things are worth.
+        Predicate<Rec> mainRecipes = r -> !r.lastResort;
+        propagate(mainRecipes, id -> true);
+        propagate(r -> true, id -> !value.containsKey(id));
+        int recipePriced = 0;
+        for (String id : allIds) {
+            if (value.containsKey(id) && !fixed.contains(id) && !lowerable.contains(id)) {
+                recipePriced++;
+            }
+        }
 
         // ----- Bosses and what they drop -----
         List<String> bossNames = findBossDrops();
 
-        // ----- Rarity fallback -----
-        int[] fallback = new int[2]; // count, moved up a tier
-        Set<String> isOutput = new HashSet<>();
-        for (Rec r : recipes) {
-            isOutput.add(r.out);
-        }
-        for (String id : allIds) {
-            if (!excluded.contains(id) && !value.containsKey(id) && !isOutput.contains(id)) {
-                giveFallback(id, fallback);
-            }
-        }
-        // Pass 3: things nothing can make get a fallback, then price whatever depends on them
-        propagate(primaryRecipes, id -> !priced.contains(id));
-        Set<String> pricedB = snapshot();
-        propagate(allRecipes, id -> !pricedB.contains(id));
-        for (String id : allIds) {
-            if (!excluded.contains(id) && !value.containsKey(id)) {
-                giveFallback(id, fallback);
-            }
-        }
+        // ----- Guesses for what nothing can price, at the head of each blocked chain -----
+        int[] fallback = new int[3]; // count, moved up a tier, raised to what it makes
+        int waves = fallbackWaves(fallback);
+        // Last: the cheapest real recipe wins everywhere, now that guessed ingredients have values too (metals and
+        // gems keep their set prices)
+        propagate(mainRecipes, id -> !fixed.contains(id));
 
         // ----- Hand-tuned boosts -----
         // A boost applies to the item's whole storage group (a crate of golden carrots is boosted with the carrots), so
@@ -488,6 +585,15 @@ final class ShippingValues {
 
         // ----- Villager prices: nothing may sell for more than villager_cap of what a villager charges -----
         int capped = readVillagerPrices();
+        // What's made from a capped (or boosted) item is priced again, so it can't be made from one bought cheaply
+        // from a villager and sold for more
+        fixed.addAll(boosted);
+        for (String id : allIds) {
+            if ("capped below villager price".equals(source.get(id))) {
+                fixed.add(id);
+            }
+        }
+        propagate(mainRecipes, id -> !fixed.contains(id));
 
         // ----- Turn values into trades -----
         Map<String, Sale> trades = new LinkedHashMap<>();
@@ -534,7 +640,7 @@ final class ShippingValues {
         log("Bosses found (" + bossNames.size() + "): " + String.join(", ", bossNames));
         log(bossDrops.size() + " items are boss drops; " + fallback[1]
                 + " fallback prices were moved up a tier or more");
-        log(pairCount + " storage block pairs, " + chiselCount + " Rechiseled/Chipped variants matched to their block, "
+        log(floorCount + " floors from what things turn into; " + pairCount + " storage block pairs, " + chiselCount + " Rechiseled/Chipped variants matched to their block, "
                 + cookingCount + " cooking recipes using the cooking markup");
         log(unsold.size() + " items that don't stack are worth under " + jsNum(minPayout)
                 + " spurs, so the Shipping Bin doesn't buy them (one would pay a whole spur)"
@@ -582,8 +688,10 @@ final class ShippingValues {
                 .map(e -> e.getValue() + " " + e.getKey())
                 .collect(Collectors.joining(", ")));
         log(VERSION + " | Priced " + saved.size() + " items in " + (System.currentTimeMillis() - started) + " ms: "
-                + baseCount + " base materials, " + primaryCount + " from crafting, " + machineCount
-                + " from machines, " + fallback[0] + " from rarity, " + capped + " capped by villager prices, "
+                + baseCount + " base materials, " + recipePriced + " from recipes before guessing, "
+                + finalSources.getOrDefault("rarity fallback", 0) + " rarity guesses (worked out in " + waves
+                + " rounds), " + capped
+                + " capped by villager prices, "
                 + excluded.size() + " excluded, " + unsold.size() + " not bought (don't stack, under "
                 + jsNum(minPayout) + ")");
 
@@ -638,7 +746,7 @@ final class ShippingValues {
     // ------------------------------------------------------------------------------------------ base values
 
     private void setBase(String id, double v) {
-        if (!exists.contains(id) || excluded.contains(id) || fixed.contains(id)) {
+        if (!exists.contains(id) || excluded.contains(id) || fixed.contains(id) || notBase.contains(id)) {
             return;
         }
         value.put(id, v);
@@ -654,10 +762,70 @@ final class ShippingValues {
 
     // ------------------------------------------------------------------------------------------ recipes
 
+    private List<String> fluidTagIds(String tag) {
+        List<String> out = new ArrayList<>();
+        ResourceLocation rl = ResourceLocation.tryParse(tag);
+        if (rl == null) {
+            return out;
+        }
+        BuiltInRegistries.FLUID.getTag(TagKey.create(Registries.FLUID, rl)).ifPresent(set -> {
+            for (int i = 0; i < set.size(); i++) {
+                out.add(String.valueOf(BuiltInRegistries.FLUID.getKey(set.get(i).value())));
+            }
+        });
+        return out;
+    }
+
+    private boolean skipType(String type) {
+        for (String t : s.skipRecipeTypes) {
+            if (t.endsWith(":") ? type.startsWith(t) : type.equals(t)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Items with a count: the ingredient's items, and how many it takes (a sized ingredient takes several). */
+    private int countOf(Ingredient ing) {
+        ItemStack[] stacks = attempt("ingredient items", ing::getItems);
+        return stacks == null || stacks.length == 0 ? 1 : Math.max(1, stacks[0].getCount());
+    }
+
+    /**
+     * Reads every recipe. Recipes that say they're "special" are read too: Create's machines, mechanical crafting and
+     * sequenced assembly, Farmer's Delight cutting, Botania and others all do, so skipping them (as java-4 did) left
+     * their outputs to rarity guesses. Outputs, chances, fluids and machine-only fields come from the recipe's JSON form
+     * ({@link RecipeJson}); items and counts from getIngredients where it lists them.
+     */
     private void readRecipes(Collection<RecipeHolder<?>> holders) {
         List<RecipeHolder<?>> smithing = new ArrayList<>();
         KegResults kegs = Objects.requireNonNullElse(
                 attempt("keg pouring recipes", () -> KegResults.of(holders)), KegResults.NONE);
+        RecipeJson.Lookup look = new RecipeJson.Lookup() {
+            public boolean isItem(String id) {
+                return exists.contains(id);
+            }
+
+            public boolean isFluid(String id) {
+                return fluidIds.contains(id);
+            }
+
+            public List<String> itemTag(String tag) {
+                return tagItems(tag);
+            }
+
+            public List<String> fluidTag(String tag) {
+                return fluidTagIds(tag);
+            }
+        };
+        com.mojang.serialization.DynamicOps<JsonElement> ops = access.createSerializationContext(
+                com.mojang.serialization.JsonOps.INSTANCE);
+        Set<String> lastResortItems = new HashSet<>();
+        for (String t : s.lastResortTags) {
+            lastResortItems.addAll(t.startsWith("#") ? tagItems(t.substring(1)) : List.of(t));
+        }
+        int skipped = 0;
+        int fromJson = 0;
         for (RecipeHolder<?> h : holders) {
             Recipe<?> r = attempt("recipe", h::value);
             if (r == null) {
@@ -665,10 +833,18 @@ final class ShippingValues {
             }
             if (r instanceof SmithingTransformRecipe) {
                 smithing.add(h);
-            }
-            if (Boolean.TRUE.equals(attempt("isSpecial", r::isSpecial))) {
                 continue;
             }
+            ResourceLocation typeKey = attempt("recipe type", () -> BuiltInRegistries.RECIPE_TYPE.getKey(r.getType()));
+            String type = typeKey == null ? "unknown" : typeKey.toString();
+            if (skipType(type)) {
+                skipped++;
+                continue;
+            }
+            JsonObject j = attempt("recipe json", () -> {
+                Optional<JsonElement> el = Recipe.CODEC.encodeStart(ops, r).result();
+                return el.isPresent() && el.get().isJsonObject() ? el.get().getAsJsonObject() : null;
+            });
 
             // Brewin' and Chewin' keg recipes first: their own result lookup gives nothing in single player
             ItemStack result = kegs.handles(r) ? attempt("keg result", () -> kegs.resultOf(r)) : null;
@@ -678,37 +854,122 @@ final class ShippingValues {
             if (result == null) {
                 result = attempt("result (no registries)", () -> r.getResultItem(null));
             }
-            if (result == null || result.isEmpty()) {
+            String resultId = result == null || result.isEmpty() ? null : idOf(result.getItem());
+            if (resultId != null && !exists.contains(resultId)) {
+                resultId = null;
+            }
+            List<RecipeJson.Out> outs = j == null ? List.of() : RecipeJson.outputs(j, look);
+            boolean sequenced = type.equals("create:sequenced_assembly") && j != null;
+
+            // ---- what it makes
+            String out;
+            double count;
+            if (sequenced && !outs.isEmpty()) {
+                out = outs.get(0).id();
+                count = RecipeJson.sequencedYield(j, look);
+            } else if (resultId != null) {
+                out = resultId;
+                double n = 0;
+                for (RecipeJson.Out o : outs) {
+                    if (!o.fluid() && o.id().equals(resultId)) {
+                        n += o.amount();
+                    }
+                }
+                count = n > 0 ? n : result.getCount();
+            } else if (!outs.isEmpty()) {
+                RecipeJson.Out main = outs.get(0);
+                boolean allFluidOrContainer = true;
+                RecipeJson.Out firstFluid = null;
+                for (RecipeJson.Out o : outs) {
+                    if (o.fluid() && firstFluid == null) {
+                        firstFluid = o;
+                    }
+                    if (!o.fluid() && !containers.contains(o.id())) {
+                        allFluidOrContainer = false;
+                    }
+                }
+                if (firstFluid != null && allFluidOrContainer) {
+                    main = firstFluid;
+                }
+                out = main.fluid() ? "fluid:" + main.id() : main.id();
+                count = main.amount();
+            } else {
                 continue;
+            }
+            if (count <= 0) {
+                continue;
+            }
+            Map<String, Double> byproducts = new HashMap<>();
+            for (RecipeJson.Out o : outs) {
+                if (!o.fluid() && containers.contains(o.id()) && !o.id().equals(out)) {
+                    byproducts.merge(o.id(), o.amount(), Double::sum);
+                }
             }
 
-            NonNullList<Ingredient> ings = attempt("ingredients", r::getIngredients);
-            if (ings == null) {
-                continue;
-            }
+            // ---- what it takes
             List<List<String>> list = new ArrayList<>();
-            for (Ingredient ing : ings) {
-                if (ing == null || Boolean.TRUE.equals(attempt("ingredient empty", ing::isEmpty))) {
-                    continue;
-                }
-                List<String> items = itemsOf(ing);
-                if (!items.isEmpty()) {
-                    list.add(items);
+            List<RecipeJson.FluidNeed> fluids = List.of();
+            NonNullList<Ingredient> ings = resultId != null && !sequenced ? attempt("ingredients", r::getIngredients) : null;
+            boolean listed = false;
+            if (ings != null) {
+                for (Ingredient ing : ings) {
+                    if (ing == null || Boolean.TRUE.equals(attempt("ingredient empty", ing::isEmpty))) {
+                        continue;
+                    }
+                    List<String> items = itemsOf(ing);
+                    if (!items.isEmpty()) {
+                        int n = countOf(ing);
+                        for (int k = 0; k < n; k++) {
+                            list.add(items);
+                        }
+                        listed = true;
+                    }
                 }
             }
-            if (list.isEmpty()) {
+            if (sequenced) {
+                RecipeJson.Inputs in = RecipeJson.sequenced(j, look);
+                list = new ArrayList<>(in.slots());
+                fluids = in.fluids();
+            } else if (listed) {
+                if (j != null) {
+                    fluids = RecipeJson.fluids(j, look);
+                    if (RecipeJson.keepsHeldItem(j) && list.size() >= 2) {
+                        list.remove(list.size() - 1);
+                    }
+                    if (j.has("container") && j.get("container").isJsonObject()) {
+                        List<String> c = RecipeJson.items(j.get("container"), look);
+                        if (!c.isEmpty()) {
+                            list.add(c);
+                        }
+                    }
+                }
+            } else if (j != null) {
+                RecipeJson.Inputs in = RecipeJson.inputs(j, look);
+                list = new ArrayList<>(in.slots());
+                fluids = in.fluids();
+                if (RecipeJson.keepsHeldItem(j) && list.size() >= 2) {
+                    list.remove(list.size() - 1);
+                }
+                fromJson++;
+            }
+            if (type.startsWith("createmetallurgy:casting")) {
+                list.removeIf(opts -> opts.stream().anyMatch(i -> i.contains("_mold")));
+            }
+            if (list.isEmpty() && fluids.isEmpty()) {
                 continue;
             }
-
-            String out = idOf(result.getItem());
-            int count = result.getCount();
-            if (!exists.contains(out)) {
+            // An upgrade or re-dye gives back its own input: it says nothing about what the item is worth
+            final String o = out;
+            if (list.stream().anyMatch(opts -> opts.contains(o))) {
                 continue;
             }
-            ResourceLocation typeKey = attempt("recipe type", () -> BuiltInRegistries.RECIPE_TYPE.getKey(r.getType()));
-            String type = typeKey == null ? "unknown" : typeKey.toString();
-            String rid = h.id().toString();
-            recipes.add(new Rec(rid, type, s.primaryTypes.contains(type), out, count == 0 ? 1 : count, list));
+            boolean lastResort = list.stream().anyMatch(opts -> opts.stream().anyMatch(lastResortItems::contains));
+            Rec rec = new Rec(h.id().toString(), type, !lastResort, out, count, list);
+            rec.fluids = fluids;
+            rec.byproducts = byproducts;
+            rec.extra = j == null ? 0 : RecipeJson.extraCost(j, s.manaValue, s.aspectValue);
+            rec.lastResort = lastResort;
+            recipes.add(rec);
         }
         // Smithing recipes don't list their ingredients through getIngredients, so read their fields
         for (RecipeHolder<?> h : smithing) {
@@ -729,7 +990,7 @@ final class ShippingValues {
                         list.add(items);
                     }
                 }
-                if (!list.isEmpty() && exists.contains(out)) {
+                if (!list.isEmpty() && exists.contains(out) && list.stream().noneMatch(l -> l.contains(out))) {
                     recipes.add(new Rec("smithing for " + out, "minecraft:smithing", true, out,
                             Math.max(1, result.getCount()), list));
                 }
@@ -737,6 +998,8 @@ final class ShippingValues {
                 // skip this one
             }
         }
+        log("Skipped " + skipped + " recipes of types that don't set prices; read " + fromJson
+                + " from their JSON form alone");
     }
 
     // ------------------------------------------------------------------------------------------ storage groups
@@ -748,15 +1011,15 @@ final class ShippingValues {
     private int buildStorageGroups() {
         Map<String, Integer> unpack = new HashMap<>();
         for (Rec r : recipes) {
-            if (r.type.equals("minecraft:crafting") && r.ings.size() == 1 && r.count >= 2) {
+            if (r.type.equals("minecraft:crafting") && r.ings.size() == 1 && r.count >= 2 && r.count == Math.rint(r.count)) {
                 for (String block : r.ings.get(0)) {
-                    unpack.put(block + ">" + r.out, r.count);
+                    unpack.put(block + ">" + r.out, (int) r.count);
                 }
             }
         }
         int pairCount = 0;
         for (Rec r : recipes) {
-            if (!r.type.equals("minecraft:crafting") || r.count != 1 || r.ings.size() < 2 || excluded.contains(r.out)) {
+            if (!r.type.equals("minecraft:crafting") || r.count != 1.0 || r.ings.size() < 2 || excluded.contains(r.out)) {
                 continue;
             }
             List<Set<String>> sets = new ArrayList<>();
@@ -904,6 +1167,141 @@ final class ShippingValues {
 
     // ------------------------------------------------------------------------------------------ propagation
 
+    private String floorKey(String id) {
+        return factor.containsKey(id) ? "root:" + find(id).root : id;
+    }
+
+    private Double floorOf(String id) {
+        Double f = floor.get(floorKey(id));
+        if (f == null) {
+            return null;
+        }
+        return factor.containsKey(id) ? f * factor.get(id) : f;
+    }
+
+    /**
+     * Floors: something that turns, in one step, into a metal or gem with a set price is worth at least that, less the
+     * step markup, or it would sell for far less than what it makes (crushed iron for a fraction of its iron). Chains
+     * carry the floor back (a crushed pile, then crushed ore, then nuggets). Floors start only from set prices, so they
+     * can't feed on themselves. Returns how many there are.
+     */
+    private int buildFloors(Set<String> anchored) {
+        List<Rec> conv = new ArrayList<>();
+        for (Rec r : recipes) {
+            if (!r.lastResort && !r.out.startsWith("fluid:")
+                    && ((!r.ings.isEmpty() && r.fluids.isEmpty()) || (r.ings.isEmpty() && r.fluids.size() == 1))) {
+                conv.add(r);
+            }
+        }
+        for (int round = 0; round < 8; round++) {
+            boolean changed = false;
+            for (Rec r : conv) {
+                double v;
+                if (anchored.contains(r.out) && value.containsKey(r.out)) {
+                    v = value.get(r.out);
+                } else {
+                    Double f = floorOf(r.out);
+                    if (f == null) {
+                        continue;
+                    }
+                    v = f;
+                }
+                Set<String> targets;
+                double per;
+                if (!r.ings.isEmpty()) {
+                    targets = new HashSet<>(r.ings.get(0));
+                    for (List<String> l : r.ings) {
+                        targets.retainAll(l);
+                    }
+                    per = v * r.count / r.ings.size() / (1 + s.stepMarkup);
+                } else {
+                    RecipeJson.FluidNeed f = r.fluids.get(0);
+                    if (f.amount() <= 0) {
+                        continue;
+                    }
+                    per = v * r.count / f.amount() / (1 + s.stepMarkup);
+                    targets = new HashSet<>();
+                    for (String id : f.ids()) {
+                        targets.add("fluid:" + id);
+                    }
+                }
+                for (String a : targets) {
+                    if (anchored.contains(a) || excluded.contains(a) || a.equals(r.out)) {
+                        continue;
+                    }
+                    boolean grp = factor.containsKey(a);
+                    if (grp && factor.containsKey(r.out) && find(a).root.equals(find(r.out).root)) {
+                        continue;
+                    }
+                    String key = grp ? "root:" + find(a).root : a;
+                    double val = grp ? per / factor.get(a) : per;
+                    if (val > floor.getOrDefault(key, 0.0) * 1.0001) {
+                        floor.put(key, val);
+                        floorVia.put(key, replaceFirst(r.type, "minecraft:", "") + " recipe " + r.id);
+                        changed = true;
+                    }
+                }
+            }
+            if (!changed) {
+                break;
+            }
+        }
+        return floor.size();
+    }
+
+    /** An ingredient's value once what it leaves behind is taken off (a water bucket costs only its water). */
+    private Double netValue(String id) {
+        Double v = value.get(id);
+        if (v == null) {
+            return null;
+        }
+        String rem = remainder.get(id);
+        Double rv = rem == null ? null : value.get(rem);
+        return rv == null ? v : Math.max(0, v - rv);
+    }
+
+    /** What one of r's outputs costs with today's values, or null while an ingredient is unpriced. */
+    private Double costOf(Rec r) {
+        double total = r.extra;
+        for (List<String> opts : r.ings) {
+            double best = -1;
+            for (String item : opts) {
+                Double v = netValue(item);
+                if (v != null && (best < 0 || v < best)) {
+                    best = v;
+                }
+            }
+            if (best < 0) {
+                return null;
+            }
+            total += best;
+        }
+        for (RecipeJson.FluidNeed f : r.fluids) {
+            double best = -1;
+            for (String id : f.ids()) {
+                Double v = value.get("fluid:" + id);
+                if (v != null && (best < 0 || v < best)) {
+                    best = v;
+                }
+            }
+            if (best < 0) {
+                return null;
+            }
+            total += best * f.amount();
+        }
+        double back = 0;
+        for (Map.Entry<String, Double> b : r.byproducts.entrySet()) {
+            Double v = value.get(b.getKey());
+            if (v != null) {
+                back += v * b.getValue();
+            }
+        }
+        total = Math.max(total - back, total * 0.1);
+        return r.cooking
+                ? (total * (1 + s.foodMarkup) + s.foodLabor) / r.count
+                : (total * (1 + s.stepMarkup) + s.stepLabor) / r.count;
+    }
+
     /**
      * Prices items from their cheapest recipe, repeating until nothing changes. useRecipe decides which recipes this
      * pass may use, canSet which items it may price.
@@ -926,31 +1324,21 @@ final class ShippingValues {
             if (excluded.contains(r.out) || fixed.contains(r.out) || !canSet.test(r.out)) {
                 continue;
             }
-            double total = 0;
-            boolean ok = true;
-            for (int k = 0; k < r.ings.size() && ok; k++) {
-                double best = -1;
-                for (String item : r.ings.get(k)) {
-                    Double v = value.get(item);
-                    if (v != null && (best < 0 || v < best)) {
-                        best = v;
-                    }
-                }
-                if (best < 0) {
-                    ok = false;
-                } else {
-                    total += best;
-                }
-            }
-            if (!ok) {
+            Double costOrNull = costOf(r);
+            if (costOrNull == null) {
                 continue;
             }
-            double cost = r.cooking
-                    ? (total * (1 + s.foodMarkup) + s.foodLabor) / r.count
-                    : (total * (1 + s.stepMarkup) + s.stepLabor) / r.count;
+            double cost = costOrNull;
+            String fk = floorKey(r.out);
+            Double fl = floorOf(r.out);
+            boolean floored = fl != null && cost < fl;
+            if (floored) {
+                cost = fl;
+            }
             Double old = value.get(r.out);
             if (old == null || cost < old * 0.999) {
-                String label = replaceFirst(r.type, "minecraft:", "") + " recipe " + r.id;
+                String label = floored ? "worth what it makes: " + floorVia.get(fk)
+                        : replaceFirst(r.type, "minecraft:", "") + " recipe " + r.id;
                 Double fOut = factor.get(r.out);
                 double rootValue = fOut != null && fOut != 0 ? cost / fOut : cost;
                 for (String m : membersOf(r.out)) {
@@ -1079,6 +1467,195 @@ final class ShippingValues {
     }
 
     // ------------------------------------------------------------------------------------------ rarity fallback
+
+    /**
+     * Gives guesses only to items at the head of a blocked chain, then prices what follows from recipes, and repeats.
+     * A group of unpriced items that block each other (ingot and block, a crop and its seeds) is guessed together when
+     * nothing outside it is in the way. So an item made from a guessed one is priced from its recipe instead of being
+     * guessed too, and a guess never undercuts a real price. Returns the number of rounds.
+     */
+    private int fallbackWaves(int[] counts) {
+        int rounds = 0;
+        Set<String> unavailable = new HashSet<>();
+        while (rounds < 100) {
+            List<String> nodes = new ArrayList<>();
+            for (String id : allIds) {
+                if (!excluded.contains(id) && !value.containsKey(id)) {
+                    nodes.add(id);
+                }
+            }
+            if (nodes.isEmpty()) {
+                break;
+            }
+            rounds++;
+            List<String> fl = new ArrayList<>(fluidIds);
+            fl.sort(Comparator.naturalOrder());
+            for (String f : fl) {
+                if (!value.containsKey("fluid:" + f) && !unavailable.contains("fluid:" + f)) {
+                    nodes.add("fluid:" + f);
+                }
+            }
+            Set<String> nodeSet = new HashSet<>(nodes);
+            // a -> b: a recipe for b can't be priced because of a (every option of one of its inputs is unpriced)
+            Map<String, Set<String>> edges = new HashMap<>();
+            for (Rec r : recipes) {
+                if (!nodeSet.contains(r.out)) {
+                    continue;
+                }
+                for (List<String> opts : r.ings) {
+                    if (opts.stream().anyMatch(value::containsKey)) {
+                        continue;
+                    }
+                    for (String o : opts) {
+                        if (nodeSet.contains(o)) {
+                            edges.computeIfAbsent(o, k -> new LinkedHashSet<>()).add(r.out);
+                        }
+                    }
+                }
+                for (RecipeJson.FluidNeed f : r.fluids) {
+                    if (f.ids().stream().anyMatch(id -> value.containsKey("fluid:" + id))) {
+                        continue;
+                    }
+                    for (String id : f.ids()) {
+                        if (nodeSet.contains("fluid:" + id)) {
+                            edges.computeIfAbsent("fluid:" + id, k -> new LinkedHashSet<>()).add(r.out);
+                        }
+                    }
+                }
+            }
+            List<List<String>> comps = PriceGraph.components(nodes, edges);
+            Map<String, Integer> compOf = new HashMap<>();
+            for (int k = 0; k < comps.size(); k++) {
+                for (String n : comps.get(k)) {
+                    compOf.put(n, k);
+                }
+            }
+            Set<Integer> blocked = new HashSet<>();
+            edges.forEach((a, bs) -> {
+                for (String b : bs) {
+                    if (!compOf.get(a).equals(compOf.get(b))) {
+                        blocked.add(compOf.get(b));
+                    }
+                }
+            });
+            // An item nothing can make takes the price of an item it shares a material tag with (Almost Unified's
+            // hidden duplicates, like Thaumaturge's brass block), or waits for that item to be priced first
+            Set<String> rootItems = new HashSet<>();
+            for (int k = 0; k < comps.size(); k++) {
+                if (!blocked.contains(k)) {
+                    for (String n : comps.get(k)) {
+                        if (!n.startsWith("fluid:")) {
+                            rootItems.add(n);
+                        }
+                    }
+                }
+            }
+            Set<String> deferred = new HashSet<>();
+            boolean aliased = false;
+            for (String id : new TreeSet<>(rootItems)) {
+                Set<String> sib = siblings.getOrDefault(id, Set.of());
+                String best = null;
+                for (String x : sib) {
+                    if (value.containsKey(x) && (best == null || value.get(x) < value.get(best))) {
+                        best = x;
+                    }
+                }
+                if (best != null) {
+                    double v = value.get(best);
+                    if (factor.containsKey(id)) {
+                        double unit = v / factor.get(id);
+                        for (String m : membersOf(id)) {
+                            if (!excluded.contains(m) && !value.containsKey(m)) {
+                                value.put(m, unit * factor.getOrDefault(m, 1.0));
+                                source.put(m, "same as " + best + " (shares its tags)");
+                            }
+                        }
+                    } else {
+                        value.put(id, v);
+                        source.put(id, "same as " + best + " (shares its tags)");
+                    }
+                    aliased = true;
+                } else if (sib.stream().anyMatch(x -> !value.containsKey(x) && !rootItems.contains(x))) {
+                    deferred.add(id);
+                }
+            }
+            if (!aliased && deferred.size() == rootItems.size()) {
+                deferred.clear(); // nothing else can move: guess after all
+            }
+            for (int k = 0; k < comps.size(); k++) {
+                if (blocked.contains(k)) {
+                    continue;
+                }
+                List<String> items = comps.get(k).stream().filter(n -> !n.startsWith("fluid:")).toList();
+                if (items.isEmpty()) {
+                    unavailable.addAll(comps.get(k)); // a fluid nothing makes: recipes needing it can't set prices
+                    continue;
+                }
+                for (String id : items) {
+                    if (value.containsKey(id) || deferred.contains(id)) {
+                        continue;
+                    }
+                    if (factor.containsKey(id)) {
+                        groupGuess(id, counts);
+                    } else {
+                        guess(id, counts);
+                    }
+                }
+            }
+            propagate(r -> !r.lastResort, id -> !value.containsKey(id));
+            propagate(r -> true, id -> !value.containsKey(id));
+        }
+        return rounds;
+    }
+
+    /** A rarity guess, raised to what one step turns the item into (at the normal markup) when that's worth more. */
+    private void guess(String id, int[] counts) {
+        giveFallback(id, counts);
+        Double v0 = value.get(id);
+        if (v0 == null) {
+            return;
+        }
+        double best = v0;
+        Rec via = null;
+        List<String> group = membersOf(id);
+        for (Rec r : onlyOf.getOrDefault(id, List.of())) {
+            Double v = value.get(r.out);
+            String src = source.get(r.out);
+            if (v == null || group.contains(r.out)
+                    || (src != null && (src.startsWith("rarity") || src.startsWith("worth what it makes")))) {
+                continue;
+            }
+            double f = v * r.count / r.ings.size() / (1 + s.stepMarkup);
+            if (f > best) {
+                best = f;
+                via = r;
+            }
+        }
+        if (via != null) {
+            value.put(id, best);
+            source.put(id, "worth what it makes: " + replaceFirst(via.type, "minecraft:", "") + " recipe " + via.id);
+            counts[2]++;
+        }
+    }
+
+    /** A storage group nothing can price: its middle member (the ingot of nugget/ingot/block) takes the guess. */
+    private void groupGuess(String id, int[] counts) {
+        List<String> ms = new ArrayList<>(membersOf(id));
+        ms.sort(Comparator.comparingDouble((String m) -> factor.getOrDefault(m, 1.0)).thenComparing(m -> m));
+        String pick = ms.get((ms.size() - 1) / 2);
+        guess(pick, counts);
+        Double pv = value.get(pick);
+        if (pv == null) {
+            return;
+        }
+        double unit = pv / factor.getOrDefault(pick, 1.0);
+        for (String m : ms) {
+            if (!m.equals(pick) && !excluded.contains(m)) {
+                value.put(m, unit * factor.getOrDefault(m, 1.0));
+                source.put(m, describeRatio(m, pick) + " (" + source.get(pick) + ")");
+            }
+        }
+    }
 
     private void giveFallback(String id, int[] counts) {
         String rarity = attempt("rarity", () -> new ItemStack(item(id)).getRarity().name());
@@ -1478,7 +2055,7 @@ final class ShippingValues {
                     }
                     parts.add(best != null ? best + "=" + fmt(value.get(best)) : items.get(0) + "=unpriced");
                 }
-                log("    " + r.type + " " + r.id + (r.primary ? "" : " [machine]") + ": " + String.join(", ", parts)
+                log("    " + r.type + " " + r.id + (r.lastResort ? " [last resort]" : "") + ": " + String.join(", ", parts)
                         + " -> makes " + r.count);
             }
         }
