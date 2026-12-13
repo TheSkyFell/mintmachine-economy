@@ -626,7 +626,14 @@ final class ShippingValues {
         // value, so whatever is made from them is still priced, but the bin doesn't buy them.
         double minPayout = 1 - s.rounding;
         List<String> unsold = new ArrayList<>();
+        // not_sold: kept out of the bin the same way, still priced so what's made from them is too
+        Set<String> notSold = new HashSet<>(s.notSold);
+        List<String> heldBack = new ArrayList<>();
         trades.keySet().removeIf(id -> {
+            if (notSold.contains(id)) {
+                heldBack.add(id);
+                return true;
+            }
             Double v = value.get(id);
             boolean tooCheap = v != null && v < minPayout && maxStackOf(id) <= 1;
             if (tooCheap) {
@@ -693,7 +700,7 @@ final class ShippingValues {
                 + " rounds), " + capped
                 + " capped by villager prices, "
                 + excluded.size() + " excluded, " + unsold.size() + " not bought (don't stack, under "
-                + jsNum(minPayout) + ")");
+                + jsNum(minPayout) + "), " + heldBack.size() + " not sold (not_sold)");
 
         JsonObject file = new JsonObject();
         file.addProperty("hash", hash);

@@ -107,6 +107,8 @@ public final class EconomySettings {
     final List<Map.Entry<String, Double>> base;
     final List<String> excludeIds;
     final List<String> excludeParts;
+    /** Items the Shipping Bin doesn't buy, though they still count when pricing what's made from them. */
+    final List<String> notSold;
     final List<String> defaultTrades;
     final boolean forceReprice;
     /** The shipping_values section as written, for the price fingerprint. */
@@ -188,6 +190,7 @@ public final class EconomySettings {
         base = List.copyOf(numbers(s, "base").entrySet());
         excludeIds = strings(s, "exclude_ids");
         excludeParts = strings(s, "exclude_parts");
+        notSold = s.has("not_sold") ? strings(s, "not_sold") : List.of();
         defaultTrades = strings(s, "default_trades");
         forceReprice = bool(s, "force_reprice");
         notBase = s.has("not_base") ? strings(s, "not_base") : DEFAULT_NOT_BASE;
@@ -397,7 +400,9 @@ public final class EconomySettings {
                         + "if a boss drops it. Rechiseled/Chipped variants (chisel_mods) sell for the same as their "
                         + "block. Nothing pays more than villager_cap of what a villager charges. Things that don't "
                         + "stack and are worth less than 1 spur minus rounding aren't bought, since one would pay a "
-                        + "whole spur (they still count when pricing what's made from them). price_multipliers are "
+                        + "whole spur (they still count when pricing what's made from them), and neither are "
+                        + "not_sold items, which also still count when pricing what's made from them (exclude_ids "
+                        + "leaves an item, and what needs it, unpriced). price_multipliers are "
                         + "hand-tuned boosts (villagers selling the item charge the same multiple more); a boosted "
                         + "item is never worth less than its cheapest crafting recipe. villager_price_multipliers only "
                         + "make villagers charge more (so the Shipping Bin, capped at villager_cap of a villager's "
@@ -475,6 +480,7 @@ public final class EconomySettings {
         // step from cheap inputs
         s.add("exclude_parts", array("spawn_egg", "command_block", "structure_block", "jigsaw", "spawner", "creative",
                 "incomplete_", "unfinished_", "cardboard_package"));
+        s.add("not_sold", new JsonArray());
         s.add("default_trades", array("amethyst", "apple", "baked_potato", "beef", "beetroot", "beetroot_soup", "bread",
                 "cake", "carrot", "chicken", "chorus_fruit", "cocoa_beans", "cod", "cookie", "copper_block",
                 "copper_ingot",
