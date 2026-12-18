@@ -19,8 +19,9 @@ import net.neoforged.neoforge.event.village.VillagerTradesEvent;
  * The Engineer, Technician, Grocer and Arcanist sell their vendors' market stock for coins: cheap materials as
  * Novices, dearer ones as they level up (the stock in price order, split into five). Their prices are the market's
  * (rounded up to fit two coin slots), reputation doesn't lower them, and their trades are already in coins, so
- * {@link VillagerCoins} leaves them alone. Villagers don't check discovery: they sell to anyone. Where the market is
- * off, or market.villagers is false, they offer nothing new.
+ * {@link VillagerCoins} leaves them alone. Like the stall, they keep to discovery: offers of items the trading player
+ * hasn't had show as out of stock ({@link MarketVillagerOffers}). Where the market is off, or market.villagers is false,
+ * they offer nothing new.
  */
 final class MarketVillagers {
     private MarketVillagers() {}

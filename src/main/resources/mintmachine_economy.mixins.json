@@ -4,7 +4,9 @@
   "package": "com.mintmachine.economy.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
-    "TradeManagerMixin"
+    "MerchantOfferAccessor",
+    "TradeManagerMixin",
+    "VillagerMixin"
   ],
   "injectors": {
     "defaultRequire": 0
