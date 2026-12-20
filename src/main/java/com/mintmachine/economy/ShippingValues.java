@@ -865,8 +865,24 @@ final class ShippingValues {
             if (resultId != null && !exists.contains(resultId)) {
                 resultId = null;
             }
-            List<RecipeJson.Out> outs = j == null ? List.of() : RecipeJson.outputs(j, look);
+            boolean ritual = type.equals("witchery:ritual") && j != null;
+            List<RecipeJson.Out> outs = j == null ? List.of()
+                    : ritual ? RecipeJson.ritualOutputs(j, look) : RecipeJson.outputs(j, look);
             boolean sequenced = type.equals("create:sequenced_assembly") && j != null;
+            // Witchery machines and rites that make several things at once (the distillery, some cauldron crafts):
+            // the cost is shared evenly between the different things made
+            Map<String, Double> shared = null;
+            if (resultId == null && type.startsWith("witchery:")) {
+                Map<String, Double> per = new LinkedHashMap<>();
+                for (RecipeJson.Out o : outs) {
+                    if (!o.fluid() && !containers.contains(o.id())) {
+                        per.merge(o.id(), o.amount(), Double::sum);
+                    }
+                }
+                if (!per.isEmpty()) {
+                    shared = per;
+                }
+            }
 
             // ---- what it makes
             String out;
@@ -883,6 +899,10 @@ final class ShippingValues {
                     }
                 }
                 count = n > 0 ? n : result.getCount();
+            } else if (shared != null) {
+                Map.Entry<String, Double> first = shared.entrySet().iterator().next();
+                out = first.getKey();
+                count = first.getValue() * shared.size();
             } else if (!outs.isEmpty()) {
                 RecipeJson.Out main = outs.get(0);
                 boolean allFluidOrContainer = true;
@@ -937,6 +957,10 @@ final class ShippingValues {
                 RecipeJson.Inputs in = RecipeJson.sequenced(j, look);
                 list = new ArrayList<>(in.slots());
                 fluids = in.fluids();
+            } else if (ritual) {
+                RecipeJson.Inputs in = RecipeJson.ritualInputs(j, look);
+                list = new ArrayList<>(in.slots());
+                fluids = in.fluids();
             } else if (listed) {
                 if (j != null) {
                     fluids = RecipeJson.fluids(j, look);
@@ -971,12 +995,42 @@ final class ShippingValues {
                 continue;
             }
             boolean lastResort = list.stream().anyMatch(opts -> opts.stream().anyMatch(lastResortItems::contains));
+            double extra = j == null ? 0 : RecipeJson.extraCost(j, s.manaValue, s.aspectValue, s.altarPowerValue);
+            if (shared != null && shared.size() > 1) {
+                for (Map.Entry<String, Double> e : shared.entrySet()) {
+                    if (list.stream().anyMatch(opts -> opts.contains(e.getKey()))) {
+                        continue;
+                    }
+                    Rec rec = new Rec(h.id() + "#" + e.getKey(), type, !lastResort, e.getKey(),
+                            e.getValue() * shared.size(), list);
+                    rec.fluids = fluids;
+                    rec.byproducts = byproducts;
+                    rec.extra = extra;
+                    rec.lastResort = lastResort;
+                    recipes.add(rec);
+                }
+                continue;
+            }
             Rec rec = new Rec(h.id().toString(), type, !lastResort, out, count, list);
             rec.fluids = fluids;
             rec.byproducts = byproducts;
-            rec.extra = j == null ? 0 : RecipeJson.extraCost(j, s.manaValue, s.aspectValue);
+            rec.extra = extra;
             rec.lastResort = lastResort;
             recipes.add(rec);
+            // Witchery's oven: a chance at a second product, bottled in the jar it takes
+            if (type.equals("witchery:oven") && j.has("extraOutput") && j.get("extraOutput").isJsonObject()) {
+                JsonElement idEl = j.getAsJsonObject("extraOutput").get("id");
+                double chance = j.has("extraOutputChance") ? j.get("extraOutputChance").getAsDouble() : 0;
+                String extraId = idEl != null && idEl.isJsonPrimitive() ? idEl.getAsString() : null;
+                if (extraId != null && exists.contains(extraId) && chance > 0
+                        && list.stream().noneMatch(opts -> opts.contains(extraId))) {
+                    Rec second = new Rec(h.id() + "#extra", type, !lastResort, extraId, chance, list);
+                    second.fluids = fluids;
+                    second.extra = extra;
+                    second.lastResort = lastResort;
+                    recipes.add(second);
+                }
+            }
         }
         // Smithing recipes don't list their ingredients through getIngredients, so read their fields
         for (RecipeHolder<?> h : smithing) {

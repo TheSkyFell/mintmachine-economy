@@ -41,11 +41,16 @@ final class RecipeJson {
     /** Item slots (each a list of items that fit) and fluids a recipe uses. */
     record Inputs(List<List<String>> slots, List<FluidNeed> fluids) {}
 
-    static final Set<String> OUT_KEYS = Set.of("result", "results", "output", "outputs");
+    static final Set<String> OUT_KEYS = Set.of("result", "results", "output", "outputs", "outputItem", "outputItems",
+            "output_item", "output_items");
     private static final Set<String> META = Set.of("type", "group", "category", "processing_time", "heat_requirement",
             "experience", "cookingtime", "research", "mana", "aspects", "effects", "sequence", "transitional_item",
             "loops", "keep_held_item", "pattern", "show_notification", "neoforge:conditions", "recipe_book_tab",
-            "energy", "energy_needed", "duration", "time", "sourceCost", "instability", "catalyst_block");
+            "energy", "energy_needed", "duration", "time", "sourceCost", "instability", "catalyst_block",
+            // Witchery: power, timing and bookkeeping, plus fields that aren't ingredients (rituals are read on their own)
+            "altarPower", "altar_power", "cooking_time", "cookingTime", "jar_consumption", "extraOutput",
+            "extraOutputChance", "ritual", "ritual_events", "outputEntities", "weather", "require_cat", "enchantment",
+            "enchantment_level", "block_mapping", "dimensionKey", "color", "order");
 
     // ------------------------------------------------------------------------------------------ outputs
 
@@ -235,6 +240,8 @@ final class RecipeJson {
     static Inputs inputs(JsonObject j, Lookup l) {
         List<List<String>> slots = new ArrayList<>();
         List<FluidNeed> fluids = new ArrayList<>();
+        String type = str(j, "type");
+        boolean stacks = type != null && type.startsWith("witchery");
         for (Map.Entry<String, JsonElement> e : j.entrySet()) {
             String k = e.getKey();
             if (META.contains(k) || OUT_KEYS.contains(k)) {
@@ -244,9 +251,58 @@ final class RecipeJson {
                 shaped(e.getValue().getAsJsonObject(), j.get("pattern"), l, slots);
                 continue;
             }
-            walk(e.getValue(), 1, l, slots, fluids);
+            walk(e.getValue(), 1, l, slots, fluids, stacks);
+        }
+        // Witchery's distillery fills empty jars with what it makes
+        int jars = (int) num(j, "jar_consumption", 0);
+        if (jars > 0 && l.isItem(WITCHERY_JAR)) {
+            for (int i = 0; i < jars; i++) {
+                slots.add(List.of(WITCHERY_JAR));
+            }
         }
         return new Inputs(slots, fluids);
+    }
+
+    static final String WITCHERY_JAR = "witchery:jar";
+
+    /** A Witchery ritual's offerings: the items its consume_items events take. */
+    static Inputs ritualInputs(JsonObject j, Lookup l) {
+        List<List<String>> slots = new ArrayList<>();
+        List<FluidNeed> fluids = new ArrayList<>();
+        for (JsonObject ev : ritualEvents(j, ":consume_items")) {
+            walk(ev.get("items"), 1, l, slots, fluids, true);
+        }
+        return new Inputs(slots, fluids);
+    }
+
+    /** What a Witchery ritual makes: the items its summon_item events give. */
+    static List<Out> ritualOutputs(JsonObject j, Lookup l) {
+        List<Out> outs = new ArrayList<>();
+        for (JsonObject ev : ritualEvents(j, ":summon_item")) {
+            JsonElement items = ev.get("items");
+            if (items != null && items.isJsonArray()) {
+                for (JsonElement e : items.getAsJsonArray()) {
+                    output(e, l, outs);
+                }
+            }
+        }
+        return outs;
+    }
+
+    private static List<JsonObject> ritualEvents(JsonObject j, String typeSuffix) {
+        List<JsonObject> out = new ArrayList<>();
+        JsonElement evs = j.get("ritual_events");
+        if (evs != null && evs.isJsonArray()) {
+            for (JsonElement e : evs.getAsJsonArray()) {
+                if (e.isJsonObject()) {
+                    String t = str(e.getAsJsonObject(), "type");
+                    if (t != null && t.endsWith(typeSuffix)) {
+                        out.add(e.getAsJsonObject());
+                    }
+                }
+            }
+        }
+        return out;
     }
 
     /** Only the fluids in a recipe's JSON (for recipes whose items come from getIngredients). */
@@ -281,6 +337,16 @@ final class RecipeJson {
     }
 
     private static void walk(JsonElement v, int mult, Lookup l, List<List<String>> slots, List<FluidNeed> fluids) {
+        walk(v, mult, l, slots, fluids, false);
+    }
+
+    /**
+     * @param stacks also read item stacks written out as inputs ({"id": ..., "count": n}, inside "itemStack" or
+     *               "item"), as Witchery's recipes do. Off for everything else: other mods use that form for outputs
+     *               and containers too.
+     */
+    private static void walk(JsonElement v, int mult, Lookup l, List<List<String>> slots, List<FluidNeed> fluids,
+            boolean stacks) {
         if (v == null || v.isJsonNull()) {
             return;
         }
@@ -296,7 +362,24 @@ final class RecipeJson {
             // A sized ingredient: {"ingredient": ..., "count": n}
             if (o.has("ingredient") && o.has("count") && o.get("count").isJsonPrimitive()
                     && (o.get("ingredient").isJsonObject() || o.get("ingredient").isJsonArray())) {
-                walk(o.get("ingredient"), mult * o.get("count").getAsInt(), l, slots, fluids);
+                walk(o.get("ingredient"), mult * o.get("count").getAsInt(), l, slots, fluids, stacks);
+                return;
+            }
+            // An item stack written out as an input (Witchery): {"id": ..., "count": n}, inside "itemStack" or "item"
+            if (stacks && o.has("itemStack") && o.get("itemStack").isJsonObject()) {
+                walk(o.get("itemStack"), mult, l, slots, fluids, true);
+                return;
+            }
+            if (stacks && o.has("item") && o.get("item").isJsonObject()) {
+                walk(o.get("item"), mult, l, slots, fluids, true);
+                return;
+            }
+            String stackId = str(o, "id");
+            if (stacks && stackId != null && !o.has("item") && !o.has("tag") && l.isItem(stackId)) {
+                int n = Math.max(1, (int) num(o, "count", 1));
+                for (int i = 0; i < n * mult; i++) {
+                    slots.add(List.of(stackId));
+                }
                 return;
             }
             if (isItemIngredient(v)) {
@@ -310,7 +393,7 @@ final class RecipeJson {
             }
             for (Map.Entry<String, JsonElement> e : o.entrySet()) {
                 if (!META.contains(e.getKey()) && !OUT_KEYS.contains(e.getKey())) {
-                    walk(e.getValue(), mult, l, slots, fluids);
+                    walk(e.getValue(), mult, l, slots, fluids, stacks);
                 }
             }
             return;
@@ -329,7 +412,7 @@ final class RecipeJson {
                         slots.add(new ArrayList<>(any));
                     }
                 } else {
-                    walk(x, mult, l, slots, fluids);
+                    walk(x, mult, l, slots, fluids, stacks);
                 }
             }
         }
@@ -398,9 +481,14 @@ final class RecipeJson {
         return total > 0 ? count * outs.get(0).chance() / total : count;
     }
 
-    /** Extra cost of mana (Botania) and aspects (Thaumaturge), in spurs. */
-    static double extraCost(JsonObject j, double manaValue, double aspectValue) {
+    /** Extra cost of mana (Botania), aspects (Thaumaturge) and altar power (Witchery), in spurs. */
+    static double extraCost(JsonObject j, double manaValue, double aspectValue, double altarValue) {
         double extra = 0;
+        for (String k : new String[] {"altarPower", "altar_power"}) {
+            if (j.has(k) && j.get(k).isJsonPrimitive()) {
+                extra += num(j, k, 0) * altarValue;
+            }
+        }
         if (j.has("mana") && j.get("mana").isJsonPrimitive()) {
             extra += j.get("mana").getAsDouble() * manaValue;
         }

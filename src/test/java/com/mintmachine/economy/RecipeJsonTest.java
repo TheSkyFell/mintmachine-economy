@@ -15,7 +15,8 @@ import com.google.gson.JsonParser;
 class RecipeJsonTest {
     private static final Set<String> ITEMS = Set.of("a:gold_sheet", "a:cog", "a:big_cog", "a:nugget", "a:incomplete",
             "a:mechanism", "a:junk", "a:bottle", "a:juice", "a:mold", "a:ingot", "a:bowl", "a:ore", "a:crushed",
-            "a:stick", "a:tooth", "a:trident", "a:press", "a:print", "a:silicon");
+            "a:stick", "a:tooth", "a:trident", "a:press", "a:print", "a:silicon", "witchery:jar", "a:heart",
+            "a:soup", "a:brew");
     private static final Set<String> FLUIDS = Set.of("a:juice_fluid", "a:molten", "a:flowing_molten");
 
     private static final RecipeJson.Lookup L = new RecipeJson.Lookup() {
@@ -99,7 +100,7 @@ class RecipeJsonTest {
     @Test
     void manaAndAspectsCost() {
         JsonObject j = json("{\"mana\":10000,\"aspects\":[{\"aspect\":\"x\",\"amount\":4},{\"aspect\":\"y\",\"amount\":6}]}");
-        assertEquals(10000 * 0.0002 + 10 * 0.05, RecipeJson.extraCost(j, 0.0002, 0.05), 1e-9);
+        assertEquals(10000 * 0.0002 + 10 * 0.05, RecipeJson.extraCost(j, 0.0002, 0.05, 0.001), 1e-9);
     }
 
     @Test
@@ -109,5 +110,50 @@ class RecipeJsonTest {
         List<List<String>> comps = PriceGraph.components(List.of("ore", "ingot", "block", "stairs"), edges);
         assertEquals(3, comps.size());
         assertTrue(comps.stream().anyMatch(c -> c.size() == 2 && c.contains("ingot") && c.contains("block")));
+    }
+
+    @Test
+    void witcheryItemStackInputsAndAltarPower() {
+        JsonObject j = json("{\"type\":\"witchery:cauldron_crafting\",\"altarPower\":500,\"inputItems\":["
+                + "{\"itemStack\":{\"id\":\"a:soup\",\"count\":2},\"color\":-1,\"order\":0},"
+                + "{\"itemStack\":{\"id\":\"a:heart\",\"count\":1},\"color\":-1,\"order\":1}],"
+                + "\"outputItems\":[{\"id\":\"a:brew\",\"count\":1}]}");
+        assertEquals(3, RecipeJson.inputs(j, L).slots().size());
+        assertEquals("a:brew", RecipeJson.outputs(j, L).get(0).id());
+        assertEquals(0.5, RecipeJson.extraCost(j, 0, 0, 0.001), 1e-9);
+    }
+
+    @Test
+    void itemStackFormIsOnlyReadForWitchery() {
+        JsonObject j = json("{\"type\":\"a:pot\",\"ingredients\":[{\"item\":\"a:stick\"}],"
+                + "\"container\":{\"id\":\"a:bowl\",\"count\":1}}");
+        assertEquals(1, RecipeJson.inputs(j, L).slots().size());
+    }
+
+    @Test
+    void distilleryFillsJars() {
+        JsonObject j = json("{\"type\":\"witchery:distilling\",\"altar_power\":5,\"jar_consumption\":3,"
+                + "\"inputs\":[{\"item\":\"a:ore\"}],\"outputs\":[{\"id\":\"a:crushed\",\"count\":2},"
+                + "{\"id\":\"a:junk\",\"count\":1}]}");
+        List<List<String>> slots = RecipeJson.inputs(j, L).slots();
+        assertEquals(4, slots.size());
+        assertEquals(List.of("witchery:jar"), slots.get(3));
+        assertEquals(2, RecipeJson.outputs(j, L).size());
+    }
+
+    @Test
+    void ritualOfferingsAndSummonedItems() {
+        JsonObject j = json("{\"type\":\"witchery:ritual\",\"altar_power\":3000,\"ritual_events\":["
+                + "{\"type\":\"witchery:consume_items\",\"items\":[{\"item\":{\"item\":\"a:heart\"}},"
+                + "{\"item\":{\"tag\":\"c:nuggets/x\"}}]},"
+                + "{\"type\":\"witchery:run_command\",\"command\":\"say hi\"},"
+                + "{\"type\":\"witchery:summon_item\",\"items\":[{\"id\":\"a:brew\",\"count\":2}]}]}");
+        RecipeJson.Inputs in = RecipeJson.ritualInputs(j, L);
+        assertEquals(2, in.slots().size());
+        assertEquals(List.of("a:nugget"), in.slots().get(1));
+        List<RecipeJson.Out> outs = RecipeJson.ritualOutputs(j, L);
+        assertEquals("a:brew", outs.get(0).id());
+        assertEquals(2.0, outs.get(0).amount(), 1e-9);
+        assertTrue(RecipeJson.inputs(j, L).slots().isEmpty());
     }
 }

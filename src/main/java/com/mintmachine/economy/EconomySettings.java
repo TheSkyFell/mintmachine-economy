@@ -98,6 +98,7 @@ public final class EconomySettings {
     final List<String> skipRecipeTypes;
     final double manaValue;
     final double aspectValue;
+    final double altarPowerValue;
     /** Spurs per mB for fluids nothing makes from items. */
     final Map<String, Double> fluidBase;
     final int villagerSamples;
@@ -198,6 +199,7 @@ public final class EconomySettings {
         skipRecipeTypes = s.has("skip_recipe_types") ? strings(s, "skip_recipe_types") : DEFAULT_SKIP_TYPES;
         manaValue = s.has("mana_value") ? num(s, "mana_value") : 0.0002;
         aspectValue = s.has("aspect_value") ? num(s, "aspect_value") : 0.05;
+        altarPowerValue = s.has("altar_power_value") ? num(s, "altar_power_value") : 0.001;
         fluidBase = s.has("fluid_base") ? numbers(s, "fluid_base") : DEFAULT_FLUID_BASE;
         JsonObject forPrint = s.deepCopy();
         forPrint.remove("explain");
@@ -435,7 +437,7 @@ public final class EconomySettings {
         s.add("not_base", array(DEFAULT_NOT_BASE.toArray(new String[0])));
         s.add("last_resort_tags", array(DEFAULT_LAST_RESORT.toArray(new String[0])));
         s.add("skip_recipe_types", array(DEFAULT_SKIP_TYPES.toArray(new String[0])));
-        put(s, "mana_value", 0.0002, "aspect_value", 0.05);
+        put(s, "mana_value", 0.0002, "aspect_value", 0.05, "altar_power_value", 0.001);
         JsonObject fluidBase = new JsonObject();
         put(fluidBase, "minecraft:water", 0, "minecraft:lava", 0.0001, "minecraft:milk", 0.0001);
         s.add("fluid_base", fluidBase);
