@@ -47,7 +47,8 @@ final class RecipeJson {
             "experience", "cookingtime", "research", "mana", "aspects", "effects", "sequence", "transitional_item",
             "loops", "keep_held_item", "pattern", "show_notification", "neoforge:conditions", "recipe_book_tab",
             "energy", "energy_needed", "duration", "time", "sourceCost", "instability", "catalyst_block",
-            // Witchery: power, timing and bookkeeping, plus fields that aren't ingredients (rituals are read on their own)
+            // Witchery: power, timing and bookkeeping, plus fields that aren't ingredients (rituals are read on their
+            // own)
             "altarPower", "altar_power", "cooking_time", "cookingTime", "jar_consumption", "extraOutput",
             "extraOutputChance", "ritual", "ritual_events", "outputEntities", "weather", "require_cat", "enchantment",
             "enchantment_level", "block_mapping", "dimensionKey", "color", "order");

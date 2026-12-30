@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
 
@@ -220,7 +221,7 @@ public final class EconomySettings {
         droppedTradeResults = strings(t, "dropped_results");
 
         JsonObject m = section(json, "market");
-        marketEnabled = m.get("enabled").getAsString().trim().toLowerCase(java.util.Locale.ROOT);
+        marketEnabled = m.get("enabled").getAsString().trim().toLowerCase(Locale.ROOT);
         marketMarkup = Math.max(1, num(m, "markup"));
         marketMaxPrice = num(m, "max_price");
         marketDiscovery = bool(m, "discovery");

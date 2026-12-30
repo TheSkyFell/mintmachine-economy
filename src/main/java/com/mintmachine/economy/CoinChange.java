@@ -421,7 +421,9 @@ final class CoinChange {
         return offhandCard(player);
     }
 
-    /** The bank account of a bound Bank Card in the offhand, if this player may use it (whatever villager_card says). */
+    /**
+     * The bank account of a bound Bank Card in the offhand, if this player may use it (whatever villager_card says).
+     */
     static BankAccount offhandCard(Player player) {
         try {
             ItemStack card = player.getOffhandItem();

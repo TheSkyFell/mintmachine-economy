@@ -25,6 +25,8 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.datafixers.util.Pair;
+import com.mojang.serialization.DynamicOps;
+import com.mojang.serialization.JsonOps;
 
 import net.minecraft.core.HolderSet;
 import net.minecraft.core.NonNullList;
@@ -647,8 +649,9 @@ final class ShippingValues {
         log("Bosses found (" + bossNames.size() + "): " + String.join(", ", bossNames));
         log(bossDrops.size() + " items are boss drops; " + fallback[1]
                 + " fallback prices were moved up a tier or more");
-        log(floorCount + " floors from what things turn into; " + pairCount + " storage block pairs, " + chiselCount + " Rechiseled/Chipped variants matched to their block, "
-                + cookingCount + " cooking recipes using the cooking markup");
+        log(floorCount + " floors from what things turn into; " + pairCount + " storage block pairs, " + chiselCount
+                + " Rechiseled/Chipped variants matched to their block, " + cookingCount
+                + " cooking recipes using the cooking markup");
         log(unsold.size() + " items that don't stack are worth under " + jsNum(minPayout)
                 + " spurs, so the Shipping Bin doesn't buy them (one would pay a whole spur)"
                 + (unsold.isEmpty()
@@ -801,8 +804,8 @@ final class ShippingValues {
     /**
      * Reads every recipe. Recipes that say they're "special" are read too: Create's machines, mechanical crafting and
      * sequenced assembly, Farmer's Delight cutting, Botania and others all do, so skipping them (as java-4 did) left
-     * their outputs to rarity guesses. Outputs, chances, fluids and machine-only fields come from the recipe's JSON form
-     * ({@link RecipeJson}); items and counts from getIngredients where it lists them.
+     * their outputs to rarity guesses. Outputs, chances, fluids and machine-only fields come from the recipe's JSON
+     * form ({@link RecipeJson}); items and counts from getIngredients where it lists them.
      */
     private void readRecipes(Collection<RecipeHolder<?>> holders) {
         List<RecipeHolder<?>> smithing = new ArrayList<>();
@@ -825,8 +828,8 @@ final class ShippingValues {
                 return fluidTagIds(tag);
             }
         };
-        com.mojang.serialization.DynamicOps<JsonElement> ops = access.createSerializationContext(
-                com.mojang.serialization.JsonOps.INSTANCE);
+        DynamicOps<JsonElement> ops = access.createSerializationContext(
+                JsonOps.INSTANCE);
         Set<String> lastResortItems = new HashSet<>();
         for (String t : s.lastResortTags) {
             lastResortItems.addAll(t.startsWith("#") ? tagItems(t.substring(1)) : List.of(t));
@@ -936,7 +939,8 @@ final class ShippingValues {
             // ---- what it takes
             List<List<String>> list = new ArrayList<>();
             List<RecipeJson.FluidNeed> fluids = List.of();
-            NonNullList<Ingredient> ings = resultId != null && !sequenced ? attempt("ingredients", r::getIngredients) : null;
+            NonNullList<Ingredient> ings =
+                    resultId != null && !sequenced ? attempt("ingredients", r::getIngredients) : null;
             boolean listed = false;
             if (ings != null) {
                 for (Ingredient ing : ings) {
@@ -1072,7 +1076,10 @@ final class ShippingValues {
     private int buildStorageGroups() {
         Map<String, Integer> unpack = new HashMap<>();
         for (Rec r : recipes) {
-            if (r.type.equals("minecraft:crafting") && r.ings.size() == 1 && r.count >= 2 && r.count == Math.rint(r.count)) {
+            if (r.type.equals("minecraft:crafting")
+                    && r.ings.size() == 1
+                    && r.count >= 2
+                    && r.count == Math.rint(r.count)) {
                 for (String block : r.ings.get(0)) {
                     unpack.put(block + ">" + r.out, (int) r.count);
                 }
@@ -1080,7 +1087,10 @@ final class ShippingValues {
         }
         int pairCount = 0;
         for (Rec r : recipes) {
-            if (!r.type.equals("minecraft:crafting") || r.count != 1.0 || r.ings.size() < 2 || excluded.contains(r.out)) {
+            if (!r.type.equals("minecraft:crafting")
+                    || r.count != 1.0
+                    || r.ings.size() < 2
+                    || excluded.contains(r.out)) {
                 continue;
             }
             List<Set<String>> sets = new ArrayList<>();
@@ -2116,8 +2126,8 @@ final class ShippingValues {
                     }
                     parts.add(best != null ? best + "=" + fmt(value.get(best)) : items.get(0) + "=unpriced");
                 }
-                log("    " + r.type + " " + r.id + (r.lastResort ? " [last resort]" : "") + ": " + String.join(", ", parts)
-                        + " -> makes " + r.count);
+                log("    " + r.type + " " + r.id + (r.lastResort ? " [last resort]" : "") + ": "
+                        + String.join(", ", parts) + " -> makes " + r.count);
             }
         }
     }

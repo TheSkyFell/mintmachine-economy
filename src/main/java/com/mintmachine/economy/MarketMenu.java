@@ -8,6 +8,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.player.Inventory;
@@ -136,7 +137,7 @@ public final class MarketMenu extends AbstractContainerMenu {
     }
 
     private static Item iconOf(MarketVendor vendor, Market.Stock stock) {
-        net.minecraft.resources.ResourceLocation rl = net.minecraft.resources.ResourceLocation.tryParse(vendor.icon());
+        ResourceLocation rl = ResourceLocation.tryParse(vendor.icon());
         if (rl != null && BuiltInRegistries.ITEM.containsKey(rl)) {
             return BuiltInRegistries.ITEM.get(rl);
         }

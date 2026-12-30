@@ -64,12 +64,13 @@ class RecipeJsonTest {
 
     @Test
     void sequencedAssemblyCountsEachLoopAndSkipsTheWorkpieceAndKeptTools() {
-        JsonObject j = json("{\"type\":\"create:sequenced_assembly\",\"ingredient\":{\"tag\":\"c:plates/gold\"},"
-                + "\"loops\":5,\"transitional_item\":{\"id\":\"a:incomplete\"},\"sequence\":["
-                + "{\"type\":\"create:deploying\",\"ingredients\":[[{\"item\":\"a:incomplete\"},{\"tag\":\"c:plates/gold\"}],{\"item\":\"a:cog\"}]},"
-                + "{\"type\":\"create:deploying\",\"ingredients\":[{\"item\":\"a:incomplete\"},{\"item\":\"a:press\"}],\"keep_held_item\":true},"
-                + "{\"type\":\"create:filling\",\"ingredients\":[{\"item\":\"a:incomplete\"},{\"type\":\"neoforge:single\",\"fluid\":\"a:molten\",\"amount\":10}]}],"
-                + "\"results\":[{\"id\":\"a:mechanism\",\"chance\":120},{\"id\":\"a:junk\",\"chance\":8},{\"id\":\"a:nugget\",\"chance\":8},{\"id\":\"a:cog\",\"chance\":4}]}");
+        JsonObject j = json(
+                "{\"type\":\"create:sequenced_assembly\",\"ingredient\":{\"tag\":\"c:plates/gold\"},"
+                    + "\"loops\":5,\"transitional_item\":{\"id\":\"a:incomplete\"},\"sequence\":["
+                    + "{\"type\":\"create:deploying\",\"ingredients\":[[{\"item\":\"a:incomplete\"},{\"tag\":\"c:plates/gold\"}],{\"item\":\"a:cog\"}]},"
+                    + "{\"type\":\"create:deploying\",\"ingredients\":[{\"item\":\"a:incomplete\"},{\"item\":\"a:press\"}],\"keep_held_item\":true},"
+                    + "{\"type\":\"create:filling\",\"ingredients\":[{\"item\":\"a:incomplete\"},{\"type\":\"neoforge:single\",\"fluid\":\"a:molten\",\"amount\":10}]}],"
+                    + "\"results\":[{\"id\":\"a:mechanism\",\"chance\":120},{\"id\":\"a:junk\",\"chance\":8},{\"id\":\"a:nugget\",\"chance\":8},{\"id\":\"a:cog\",\"chance\":4}]}");
         RecipeJson.Inputs in = RecipeJson.sequenced(j, L);
         assertEquals(1 + 5, in.slots().size()); // the gold sheet, then a cog each loop; the press is kept
         assertEquals(List.of("a:gold_sheet"), in.slots().get(0));
@@ -80,8 +81,9 @@ class RecipeJsonTest {
 
     @Test
     void shapedPatternCountsEachKey() {
-        JsonObject j = json("{\"type\":\"minecraft:crafting_shaped\",\"key\":{\"#\":{\"item\":\"a:stick\"},"
-                + "\"X\":{\"item\":\"a:tooth\"}},\"pattern\":[\" XX\",\" #X\",\"#  \"],\"result\":{\"id\":\"a:trident\"}}");
+        JsonObject j = json(
+                "{\"type\":\"minecraft:crafting_shaped\",\"key\":{\"#\":{\"item\":\"a:stick\"},\"X\":{\"item\":\"a:tooth\"}},\"pattern\":[\""
+                    + " XX\",\" #X\",\"#  \"],\"result\":{\"id\":\"a:trident\"}}");
         RecipeJson.Inputs in = RecipeJson.inputs(j, L);
         assertEquals(5, in.slots().size());
         assertEquals(3, in.slots().stream().filter(s -> s.contains("a:tooth")).count());
@@ -89,8 +91,9 @@ class RecipeJsonTest {
 
     @Test
     void fluidsSizedIngredientsAndTagsWithoutFlowingFluids() {
-        JsonObject j = json("{\"ingredients\":[{\"item\":\"a:bottle\"},{\"type\":\"neoforge:tag\",\"tag\":\"c:molten\",\"amount\":250},"
-                + "{\"ingredient\":{\"item\":\"a:nugget\"},\"count\":3}],\"results\":[{\"id\":\"a:juice\"}]}");
+        JsonObject j = json(
+                "{\"ingredients\":[{\"item\":\"a:bottle\"},{\"type\":\"neoforge:tag\",\"tag\":\"c:molten\",\"amount\":250},"
+                    + "{\"ingredient\":{\"item\":\"a:nugget\"},\"count\":3}],\"results\":[{\"id\":\"a:juice\"}]}");
         RecipeJson.Inputs in = RecipeJson.inputs(j, L);
         assertEquals(4, in.slots().size()); // the bottle and 3 nuggets
         assertEquals(List.of("a:molten"), in.fluids().get(0).ids());
@@ -99,7 +102,8 @@ class RecipeJsonTest {
 
     @Test
     void manaAndAspectsCost() {
-        JsonObject j = json("{\"mana\":10000,\"aspects\":[{\"aspect\":\"x\",\"amount\":4},{\"aspect\":\"y\",\"amount\":6}]}");
+        JsonObject j =
+                json("{\"mana\":10000,\"aspects\":[{\"aspect\":\"x\",\"amount\":4},{\"aspect\":\"y\",\"amount\":6}]}");
         assertEquals(10000 * 0.0002 + 10 * 0.05, RecipeJson.extraCost(j, 0.0002, 0.05, 0.001), 1e-9);
     }
 

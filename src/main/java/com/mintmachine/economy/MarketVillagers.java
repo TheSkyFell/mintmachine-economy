@@ -2,13 +2,17 @@ package com.mintmachine.economy;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.npc.VillagerTrades;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.trading.ItemCost;
 import net.minecraft.world.item.trading.MerchantOffer;
@@ -20,8 +24,8 @@ import net.neoforged.neoforge.event.village.VillagerTradesEvent;
  * Novices, dearer ones as they level up (the stock in price order, split into five). Their prices are the market's
  * (rounded up to fit two coin slots), reputation doesn't lower them, and their trades are already in coins, so
  * {@link VillagerCoins} leaves them alone. Like the stall, they keep to discovery: offers of items the trading player
- * hasn't had show as out of stock ({@link MarketVillagerOffers}). Where the market is off, or market.villagers is false,
- * they offer nothing new.
+ * hasn't had show as out of stock ({@link MarketVillagerOffers}). Where the market is off, or market.villagers is
+ * false, they offer nothing new.
  */
 final class MarketVillagers {
     private MarketVillagers() {}
@@ -57,7 +61,7 @@ final class MarketVillagers {
             if (!EconomySettings.get().marketVillagers || !Market.isOpen() || !Market.enabledOn(server)) {
                 return null;
             }
-            java.util.Map<net.minecraft.world.item.Item, Market.Offer> unique = new java.util.LinkedHashMap<>();
+            Map<Item, Market.Offer> unique = new LinkedHashMap<>();
             for (Market.Stock stock : Market.forVillager(profession)) {
                 for (Market.Offer o : stock.offers()) {
                     unique.putIfAbsent(o.item(), o);
@@ -68,7 +72,7 @@ final class MarketVillagers {
                 return null;
             }
             pool.sort(Comparator.comparingDouble((Market.Offer o) -> o.lot().unit())
-                    .thenComparing(o -> net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(o.item())
+                    .thenComparing(o -> BuiltInRegistries.ITEM.getKey(o.item())
                             .toString()));
             int from = (level - 1) * pool.size() / 5;
             int to = Math.max(from + 1, level * pool.size() / 5);

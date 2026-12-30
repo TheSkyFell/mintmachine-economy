@@ -1,5 +1,9 @@
 package com.mintmachine.economy;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -345,7 +349,7 @@ public final class Market {
         /** config/mintmachine_economy/market_stock.txt: every vendor's stock and prices, to look over. */
         void writeStockFile(List<Stock> built) {
             StringBuilder sb = new StringBuilder();
-            sb.append("# What the market sells, worked out ").append(java.time.LocalDateTime.now().withNano(0))
+            sb.append("# What the market sells, worked out ").append(LocalDateTime.now().withNano(0))
                     .append(". Written each time a world with the market on starts; changing this file does "
                             + "nothing (use the market section of settings.json).\n");
             for (Stock st : built) {
@@ -356,10 +360,10 @@ public final class Market {
                 }
             }
             try {
-                java.nio.file.Path path = EconomySettings.folder().resolve("market_stock.txt");
-                java.nio.file.Files.createDirectories(path.getParent());
-                java.nio.file.Files.writeString(path, sb.toString());
-            } catch (java.io.IOException e) {
+                Path path = EconomySettings.folder().resolve("market_stock.txt");
+                Files.createDirectories(path.getParent());
+                Files.writeString(path, sb.toString());
+            } catch (IOException e) {
                 MintMachineEconomy.LOG.warn(LOG + "Could not write market_stock.txt: {}", e.toString());
             }
         }

@@ -1,8 +1,10 @@
 package com.mintmachine.economy;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -11,21 +13,21 @@ import java.util.Set;
 final class PriceGraph {
     private PriceGraph() {}
 
-    private record Frame(String node, java.util.Iterator<String> next) {}
+    private record Frame(String node, Iterator<String> next) {}
 
     /** Strongly connected components (Tarjan, without recursion), in a stable order. */
     static List<List<String>> components(List<String> nodes, Map<String, Set<String>> edges) {
         Map<String, Integer> index = new HashMap<>();
         Map<String, Integer> low = new HashMap<>();
         Set<String> onStack = new HashSet<>();
-        java.util.ArrayDeque<String> stack = new java.util.ArrayDeque<>();
+        ArrayDeque<String> stack = new ArrayDeque<>();
         List<List<String>> out = new ArrayList<>();
         int[] counter = {0};
         for (String root : nodes) {
             if (index.containsKey(root)) {
                 continue;
             }
-            java.util.ArrayDeque<Frame> work = new java.util.ArrayDeque<>();
+            ArrayDeque<Frame> work = new ArrayDeque<>();
             index.put(root, counter[0]);
             low.put(root, counter[0]++);
             stack.push(root);
@@ -34,7 +36,7 @@ final class PriceGraph {
             while (!work.isEmpty()) {
                 Frame top = work.peek();
                 String v = top.node();
-                java.util.Iterator<String> it = top.next();
+                Iterator<String> it = top.next();
                 boolean pushed = false;
                 while (it.hasNext()) {
                     String w = it.next();

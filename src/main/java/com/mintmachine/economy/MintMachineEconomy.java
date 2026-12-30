@@ -9,6 +9,7 @@ import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 
 /**
  * Create: Mint &amp; Machine - Economy. Parts, each a port of one of the modpack's KubeJS scripts:
@@ -52,7 +53,7 @@ public final class MintMachineEconomy {
         TradeDrops.register(game);
         MarketDiscovery.register(game);
         MarketVillagers.register(game);
-        game.addListener((net.neoforged.neoforge.event.server.ServerStoppedEvent e) -> Market.clear());
+        game.addListener((ServerStoppedEvent e) -> Market.clear());
         if (ModList.get().isLoaded("starcatcher")) {
             FishBonus.register(game);
         }
